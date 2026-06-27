@@ -1,0 +1,36 @@
+# Rust build output
+/target/
+
+# Meson build directories
+/build/
+/builddir/
+/build-*/
+/meson-logs/
+/meson-info/
+/meson-private/
+
+# Generated Meson files
+*.pot
+*.mo
+*.gresource
+*.gresource.c
+*.gresource.xml~
+*.desktop
+*.service
+*.metainfo.xml
+
+# Flatpak Builder output
+/.flatpak-builder/
+/repo/
+/build-dir/
+
+# Editor and tool state
+/.vscode/
+/.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=authgate.derpx06.com
+Exec=@bindir@/authgate --gapplication-service
