@@ -82,6 +82,58 @@ pub struct HardwarePreflightReport {
     pub overall: PreflightOutcome,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EnrollmentPose {
+    Straight,
+    Left,
+    Right,
+    Up,
+    Down,
+    Neutral,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CandidateDisposition {
+    ReadyToCommit,
+    NeedsRetest,
+    NeedsRecapture,
+    Rejected,
+    Canceled,
+    TimedOut,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateTestReport {
+    pub live_camera: CheckResult,
+    pub ir_camera: CheckResult,
+    pub face_detected: bool,
+    pub exactly_one_face: bool,
+    pub quality_pass: bool,
+    pub passive_liveness_pass: bool,
+    pub pose_coverage_pass: bool,
+    pub recognition_match: bool,
+    pub challenge: CheckResult,
+    pub total_duration_ms: u32,
+    pub ready_to_commit: bool,
+    pub disposition: CandidateDisposition,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedEnrollmentTestReport {
+    pub rgb_camera: CheckResult,
+    pub ir_camera: CheckResult,
+    pub face_detected: bool,
+    pub exactly_one_face: bool,
+    pub quality_pass: bool,
+    pub passive_liveness_pass: bool,
+    pub face_recognized: bool,
+    pub challenge: CheckResult,
+    pub total_duration_ms: u32,
+    pub overall: VerifyOutcome,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TransactionHandle {
     pub id: String,
@@ -274,6 +326,38 @@ mod tests {
             recognition_pipeline: CheckResult::Pass,
             challenge_tracking: CheckResult::NotRequired,
             overall: PreflightOutcome::Ready,
+        }
+    }
+
+    fn ready_candidate_test_report() -> CandidateTestReport {
+        CandidateTestReport {
+            live_camera: CheckResult::Pass,
+            ir_camera: CheckResult::NotRequired,
+            face_detected: true,
+            exactly_one_face: true,
+            quality_pass: true,
+            passive_liveness_pass: true,
+            pose_coverage_pass: true,
+            recognition_match: true,
+            challenge: CheckResult::NotRequired,
+            total_duration_ms: 1_250,
+            ready_to_commit: true,
+            disposition: CandidateDisposition::ReadyToCommit,
+        }
+    }
+
+    fn verified_saved_enrollment_test_report() -> SavedEnrollmentTestReport {
+        SavedEnrollmentTestReport {
+            rgb_camera: CheckResult::Pass,
+            ir_camera: CheckResult::NotRequired,
+            face_detected: true,
+            exactly_one_face: true,
+            quality_pass: true,
+            passive_liveness_pass: true,
+            face_recognized: true,
+            challenge: CheckResult::NotRequired,
+            total_duration_ms: 980,
+            overall: VerifyOutcome::Verified,
         }
     }
 
@@ -536,6 +620,191 @@ mod tests {
             assert!(
                 !values.contains(forbidden),
                 "public preflight output leaked forbidden word {forbidden}"
+            );
+        }
+    }
+
+    #[test]
+    fn enrollment_poses_have_stable_kebab_case_representation() {
+        let cases = [
+            (EnrollmentPose::Straight, "straight"),
+            (EnrollmentPose::Left, "left"),
+            (EnrollmentPose::Right, "right"),
+            (EnrollmentPose::Up, "up"),
+            (EnrollmentPose::Down, "down"),
+            (EnrollmentPose::Neutral, "neutral"),
+        ];
+
+        for (pose, expected) in cases {
+            assert_json_round_trip(&pose, json!(expected));
+        }
+    }
+
+    #[test]
+    fn candidate_dispositions_have_stable_kebab_case_representation() {
+        let cases = [
+            (CandidateDisposition::ReadyToCommit, "ready-to-commit"),
+            (CandidateDisposition::NeedsRetest, "needs-retest"),
+            (CandidateDisposition::NeedsRecapture, "needs-recapture"),
+            (CandidateDisposition::Rejected, "rejected"),
+            (CandidateDisposition::Canceled, "canceled"),
+            (CandidateDisposition::TimedOut, "timed-out"),
+        ];
+
+        for (disposition, expected) in cases {
+            assert_json_round_trip(&disposition, json!(expected));
+        }
+    }
+
+    #[test]
+    fn ready_candidate_report_round_trips_through_the_public_schema() {
+        let report = ready_candidate_test_report();
+
+        assert_json_round_trip(
+            &report,
+            json!({
+                "live_camera": "pass",
+                "ir_camera": "not-required",
+                "face_detected": true,
+                "exactly_one_face": true,
+                "quality_pass": true,
+                "passive_liveness_pass": true,
+                "pose_coverage_pass": true,
+                "recognition_match": true,
+                "challenge": "not-required",
+                "total_duration_ms": 1_250,
+                "ready_to_commit": true,
+                "disposition": "ready-to-commit",
+            }),
+        );
+    }
+
+    #[test]
+    fn needs_recapture_candidate_report_round_trips_through_the_public_schema() {
+        let report = CandidateTestReport {
+            live_camera: CheckResult::Pass,
+            ir_camera: CheckResult::Unavailable,
+            face_detected: true,
+            exactly_one_face: true,
+            quality_pass: false,
+            passive_liveness_pass: true,
+            pose_coverage_pass: false,
+            recognition_match: false,
+            challenge: CheckResult::NotRequired,
+            total_duration_ms: 1_600,
+            ready_to_commit: false,
+            disposition: CandidateDisposition::NeedsRecapture,
+        };
+
+        assert_json_round_trip(
+            &report,
+            json!({
+                "live_camera": "pass",
+                "ir_camera": "unavailable",
+                "face_detected": true,
+                "exactly_one_face": true,
+                "quality_pass": false,
+                "passive_liveness_pass": true,
+                "pose_coverage_pass": false,
+                "recognition_match": false,
+                "challenge": "not-required",
+                "total_duration_ms": 1_600,
+                "ready_to_commit": false,
+                "disposition": "needs-recapture",
+            }),
+        );
+    }
+
+    #[test]
+    fn verified_saved_enrollment_report_round_trips_without_password_fallback() {
+        let report = verified_saved_enrollment_test_report();
+
+        assert_json_round_trip(
+            &report,
+            json!({
+                "rgb_camera": "pass",
+                "ir_camera": "not-required",
+                "face_detected": true,
+                "exactly_one_face": true,
+                "quality_pass": true,
+                "passive_liveness_pass": true,
+                "face_recognized": true,
+                "challenge": "not-required",
+                "total_duration_ms": 980,
+                "overall": "verified",
+            }),
+        );
+        assert!(!report.overall.continues_password_path());
+    }
+
+    #[test]
+    fn failed_saved_enrollment_report_round_trips_and_continues_password_path() {
+        let report = SavedEnrollmentTestReport {
+            rgb_camera: CheckResult::Pass,
+            ir_camera: CheckResult::Unavailable,
+            face_detected: true,
+            exactly_one_face: true,
+            quality_pass: true,
+            passive_liveness_pass: false,
+            face_recognized: false,
+            challenge: CheckResult::Fail {
+                reason: SafeReason::LivenessCheckFailed,
+            },
+            total_duration_ms: 1_475,
+            overall: VerifyOutcome::Rejected,
+        };
+
+        assert_json_round_trip(
+            &report,
+            json!({
+                "rgb_camera": "pass",
+                "ir_camera": "unavailable",
+                "face_detected": true,
+                "exactly_one_face": true,
+                "quality_pass": true,
+                "passive_liveness_pass": false,
+                "face_recognized": false,
+                "challenge": {
+                    "fail": { "reason": "liveness-check-failed" }
+                },
+                "total_duration_ms": 1_475,
+                "overall": "rejected",
+            }),
+        );
+        assert!(report.overall.continues_password_path());
+    }
+
+    #[test]
+    fn candidate_and_saved_enrollment_reports_are_redacted() {
+        let reports = (
+            ready_candidate_test_report(),
+            verified_saved_enrollment_test_report(),
+        );
+        let debug = format!("{reports:?}").to_lowercase();
+        let serialized = serde_json::to_string(&reports)
+            .expect("candidate and saved-enrollment reports serialize")
+            .to_lowercase();
+
+        for forbidden in [
+            "landmark",
+            "tensor",
+            "confidence",
+            "score",
+            "threshold",
+            "plaintext",
+            "secret",
+            "key",
+            "embedding",
+            "profile",
+            "face_name",
+        ] {
+            assert!(
+                !debug.contains(forbidden),
+                "report debug output leaked forbidden word {forbidden}"
+            );
+            assert!(
+                !serialized.contains(forbidden),
+                "serialized report leaked forbidden word {forbidden}"
             );
         }
     }
