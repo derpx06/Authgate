@@ -1,0 +1,115 @@
+# Face Unlock v1 Architecture Guide
+
+## Read this first
+
+Face Unlock authenticates a local Linux account; it does not identify people generally, monitor a camera continuously, or replace passwords. The system must be designed so a failed biometric path is boring: PAM continues to its existing password path and the machine remains recoverable.
+
+The requirements source is [FACEUNLOCK-001](../../.scratch/faceunlock/PRD.md). This guide translates those requirements into stable component boundaries for implementation agents.
+
+## System map
+
+```text
+GTK/libadwaita app ── scoped local IPC ──┐
+pam_authgate.so ── authenticated IPC ──┼──> authgated (system daemon)
+authgatectl ────── authenticated IPC ──┘       ├─ camera manager
+                                                  ├─ vision pipeline
+Polkit helper <── Polkit ── GTK / CLI              ├─ verification engine
+   ├─ package/model actions                        ├─ crypto vault
+   ├─ systemd actions                               └─ health monitor
+   └─ PAM transaction / repair
+```
+
+Only `authgated` accesses camera frames or decrypted embeddings. The GUI can render a preview only from a short-lived daemon-managed setup/test session. PAM remains deliberately tiny: it turns a daemon result into PAM control flow and does not contain models, crypto, or V4L2 behavior.
+
+## Component contracts
+
+### `authgated`
+
+Runs as the privileged system service. Its operations are logically `Verify`, `Enroll`, `Delete`, and `Status`; a later ADR chooses D-Bus or a credential-authenticated Unix socket. The choice must bind callers to local process identity, requested Linux account, active seat, PAM service, and transaction expiry. Long operations are cancellable transactions, not an indefinitely blocking global call.
+
+`Verify` is the highest-value seam. Its observable outcomes must distinguish successful verification from rejected face/liveness, unavailable hardware, expired request, canceled request, and unavailable/not-enrolled configuration. PAM must map every non-success to continuation of normal password authentication.
+
+### Camera manager
+
+The manager resolves an enrolled persistent identity, preferring stable V4L2 identifiers and validating hardware metadata. It never treats `/dev/videoN` as identity. It opens one selected camera only during a daemon-owned transaction and serializes access. A missing, mismatched, unhealthy, or busy selected camera becomes an unavailable result; it never falls back to another webcam.
+
+The camera manager enforces local active-seat policy before opening hardware. It is also responsible for preview lifetime: previews are permitted only for enrollment, camera test, and diagnostics, are tied to the requesting local user/session, and are closed at operation end.
+
+### Vision pipeline
+
+The vision pipeline owns detector invocation, exactly-one-face enforcement, image quality assessment, alignment, passive liveness, embedding extraction, and model/template compatibility. It receives frames and returns structured observations; it does not determine PAM policy, access keys, or emit authentication success.
+
+Model packs are versioned and signed. A model-pack manifest must identify detector, recognizer, liveness model, preprocessing contract, supported runtime version, and compatibility/version data. Candidate model names in the PRD are inputs to benchmarking, not a locked technical choice.
+
+### Verification engine
+
+The engine is the authentication state machine. It creates the total timeout before camera acquisition, obtains observations, applies the selected security mode, performs multi-frame embedding verification, evaluates risk, optionally runs a randomized challenge, and emits one terminal outcome.
+
+The engine owns policy only; it requests vault operations and vision observations through interfaces. It does not read files directly or know GTK/PAM details. Any failure, timeout, cancellation, tracking loss, or uncertain challenge outcome terminates safely; it must never make a second unbounded attempt or lower a threshold.
+
+### Crypto vault
+
+The vault maintains one versioned encrypted template record per Linux account. A record contains several normalized embeddings and required metadata (template/schema version, model version, enrollment time, aggregate quality) but no raw photos by default. Only the vault decrypts template material.
+
+The master key is random and device-specific. TPM 2.0, when available, protects the wrapped/sealed master key; templates remain authenticated-encrypted files on disk. Without TPM, a random master key is root-only (`0600`) and setup warns about missing hardware protection and recommends LUKS. Final AEAD primitive and Rust crate require an ADR based on maintained audited libraries.
+
+Re-enrollment is prepare → validate → atomic replace. A failed replacement preserves the prior record. Delete removes the encrypted record, metadata, and caches; no SSD secure-overwrite guarantee is claimed.
+
+### Health monitor
+
+Health is a shared read-only daemon view, used by GTK diagnostics and `authgatectl doctor`. It exposes readiness, not sensitive contents: model-pack/runtime status, selected-camera identity and availability, enrollment/template presence, self-test outcomes, and last successful verification metadata subject to privacy review. It must not expose images, embeddings, keys, or confidence traces useful as an authentication oracle.
+
+### PAM module
+
+The module sends one daemon verification request and maps its result to the pre-designed PAM stack behavior. It must be minimally dependent, bounded, fail-safe when the daemon is absent, and incapable of modifying PAM files. Service profile syntax and control flags are distro/display-manager specific and require tested adapters; do not copy a generic snippet into all systems.
+
+### Polkit setup helper
+
+This is the second privileged boundary. Its verbs are explicit: install allowlisted signed packages/offline bundles, enable/disable/restart systemd units, stage/validate/apply/revert generated PAM integration, and run repair/backup restoration. Every state-changing verb requires Polkit authorization and a preview. It has no arbitrary command execution interface and never processes frames or templates.
+
+## Verification state machine
+
+```text
+Requested
+  -> active-seat check
+  -> timeout starts (whole request budget)
+  -> selected camera acquired
+  -> exactly-one-face detection
+  -> quality gate
+  -> passive liveness
+  -> multi-frame face verification
+  -> risk evaluation
+  -> [challenge if policy/risk requires it]
+  -> verified | rejected | unavailable | timed-out | canceled
+```
+
+Fast uses passive liveness only. Balanced (default) invokes a randomized short challenge only in the uncertainty band. Strict requires a challenge each time and is intended for password-plus-face high-security use. RGB Convenience Mode is disabled by default and must show its weaker replay-resistance warning; it requires passive liveness, multiple-frame confirmation, high thresholds, a short timeout, and explicit consent. IR/depth is the recommended passwordless path. All paths preserve password fallback.
+
+## Enrollment state machine
+
+```text
+authenticated local user
+  -> requested enrollment
+  -> selected camera + scoped preview
+  -> guided multi-pose capture (5–15 seconds)
+  -> quality/liveness/sample sufficiency evaluation
+  -> construct candidate record
+  -> validate candidate
+  -> atomic vault replacement
+  -> success or preserve prior record
+```
+
+Enrollment requires the account’s existing password or another already-approved PAM credential. Root’s other-user enrollment is a separate, explicit administrative flow. The UI guides normal frontal, left/right, up/down poses and neutral expression, reporting actionable quality feedback rather than silently storing weak samples.
+
+## Package and runtime model
+
+- Core package: GTK app, daemon, PAM module, Polkit helper, CLI, unit/config/log/repair tooling.
+- Vision runtime package: ONNX Runtime, camera/preprocessing dependencies, common runtime libraries.
+- Model pack: signed versioned detector/recognizer/liveness assets plus manifest. It is optional at core installation, required for operation.
+- Hardware extension: optional IR/vendor optimization support; never an implicit arbitrary plugin download.
+
+The app can guide native `apt`/`dnf`/`pacman` actions through the privileged helper. It does not own a generic updater or retrieve arbitrary URLs.
+
+## Delivery invariant
+
+No package may enable a PAM service until the same release has disposable-VM tests proving that `disable`, `restore-backup`, and `repair` leave the target service password-capable. No model pack may be marketed or enabled for a security mode until it passes the defined benchmark, liveness, compatibility, and licensing gates.

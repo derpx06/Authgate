@@ -1,0 +1,10 @@
+[package]
+name = "authgate-camera"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+authgate-protocol = { path = "../authgate-protocol" }
+thiserror.workspace = true
+tracing.workspace = true

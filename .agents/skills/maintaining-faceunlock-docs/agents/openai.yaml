@@ -1,0 +1,4 @@
+interface:
+  display_name: "Maintain Face Unlock Docs"
+  short_description: "Keep Face Unlock product and implementation documents accurate."
+  default_prompt: "Update the Face Unlock documentation to reflect the work completed in this change."

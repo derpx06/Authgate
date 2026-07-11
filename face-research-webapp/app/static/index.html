@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Face Research Lab</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="camera-pane">
+        <div class="topbar">
+          <h1>Face Research Lab</h1>
+          <div class="status" id="engineStatus">Starting</div>
+        </div>
+        <div class="video-frame">
+          <video id="camera" autoplay playsinline muted></video>
+          <canvas id="captureCanvas"></canvas>
+        </div>
+        <div class="toolbar">
+          <button id="startCamera">Start Camera</button>
+          <button id="captureFrame">Capture</button>
+          <button id="newChallenge">Challenge</button>
+        </div>
+      </section>
+
+      <aside class="control-pane">
+        <section class="panel">
+          <h2>Identity</h2>
+          <input id="identity" placeholder="name or id" autocomplete="off" />
+          <div class="button-grid">
+            <button id="enrollCamera">Enroll Camera</button>
+            <button id="verifyCamera">Verify Camera</button>
+          </div>
+          <label class="file-picker">
+            <span>Enroll Image</span>
+            <input id="imageUpload" type="file" accept="image/*" />
+          </label>
+        </section>
+
+        <section class="panel">
+          <h2>Sensor Gate</h2>
+          <div class="challenge-row">
+            <span id="challengeKind">none</span>
+            <label><input id="requireDepth" type="checkbox" /> depth</label>
+          </div>
+          <div class="button-grid">
+            <button id="runChallenge">Run</button>
+            <button id="depthOk">Depth OK</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Enrolled</h2>
+          <ul id="identityList"></ul>
+        </section>
+
+        <section class="panel log-panel">
+          <h2>Events</h2>
+          <pre id="log"></pre>
+        </section>
+      </aside>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

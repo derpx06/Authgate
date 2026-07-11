@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "face-research-webapp"
+version = "0.1.0"
+description = "Local browser-based face recognition research prototype."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "numpy>=1.26",
+  "opencv-python>=4.10",
+  "pydantic>=2.8",
+  "insightface>=0.7.3",
+  "onnxruntime>=1.18",
+  "mediapipe>=0.10.14",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8",
+  "httpx>=0.27",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,30 @@
+# Rust and Meson build output
+/target/
+/Authgate/target/
+/Authgate/builddir/
+/Authgate/build-*/
+/Authgate/.flatpak-builder/
+/Authgate/repo/
+
+# Isolated implementation worktrees and agent scratch state
+/.worktrees/
+/.superpowers/
+
+# Read-only upstream research checkouts (recorded separately, never product source)
+/human/
+/prior-art/
+/Authgate/human-three-vrm/
+
+# Python test/build caches
+**/__pycache__/
+**/.pytest_cache/
+*.py[cod]
+
+# Editor and OS state
+/.vscode/
+/.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
