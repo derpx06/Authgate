@@ -83,7 +83,7 @@ Requested
   -> verified | rejected | unavailable | timed-out | canceled
 ```
 
-Fast uses passive liveness only. Balanced (default) invokes a randomized short challenge only in the uncertainty band. Strict requires a challenge each time and is intended for password-plus-face high-security use. RGB Convenience Mode is disabled by default and must show its weaker replay-resistance warning; it requires passive liveness, multiple-frame confirmation, high thresholds, a short timeout, and explicit consent. IR/depth is the recommended passwordless path. All paths preserve password fallback.
+Fast uses passive liveness only. Balanced (default) invokes a randomized short challenge only in the uncertainty band. Strict requires a randomized active challenge on every face attempt; a password is an alternative after face failure, not a prerequisite for starting the face attempt. RGB Convenience Mode is disabled by default and must show its weaker replay-resistance warning; it requires passive liveness, multiple-frame confirmation, high thresholds, a short timeout, and explicit consent. IR/depth is the recommended passwordless path. All paths preserve password fallback.
 
 ## Enrollment state machine
 
@@ -91,15 +91,17 @@ Fast uses passive liveness only. Balanced (default) invokes a randomized short c
 authenticated local user
   -> requested enrollment
   -> selected camera + scoped preview
-  -> guided multi-pose capture (5–15 seconds)
+  -> camera/model preflight
+  -> guided one-person multi-angle capture (5–15 seconds)
   -> quality/liveness/sample sufficiency evaluation
   -> construct candidate record
-  -> validate candidate
+  -> mandatory live candidate test
   -> atomic vault replacement
-  -> success or preserve prior record
+  -> post-commit live test
+  -> eligible for deliberate service enablement or keep integration disabled
 ```
 
-Enrollment requires the account’s existing password or another already-approved PAM credential. Root’s other-user enrollment is a separate, explicit administrative flow. The UI guides normal frontal, left/right, up/down poses and neutral expression, reporting actionable quality feedback rather than silently storing weak samples.
+Enrollment requires the account’s existing password or another already-approved PAM credential. Root’s other-user enrollment is a separate, explicit administrative flow. Preflight and capture expose only redacted readiness and safe corrective guidance. The UI guides exactly one person through normal frontal, left/right, up/down poses and neutral expression, reporting actionable quality feedback rather than silently storing weak samples. A failed live candidate test prevents commit and preserves the prior record. A failed post-commit live test keeps PAM integration disabled; password authentication remains available.
 
 ## Package and runtime model
 

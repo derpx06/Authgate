@@ -31,6 +31,64 @@ impl Default for SecurityMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SafeReason {
+    NoFaceDetected,
+    MultipleFacesDetected,
+    MoveCloser,
+    MoveBack,
+    ImproveLighting,
+    HoldStill,
+    IrCameraUnavailable,
+    LivenessCheckFailed,
+    RecognitionObservationUnavailable,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CheckResult {
+    Pass,
+    Fail { reason: SafeReason },
+    Unavailable,
+    NotConfigured,
+    NotRequired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PreflightOutcome {
+    Ready,
+    NotReady,
+    Canceled,
+    TimedOut,
+    Refused,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HardwarePreflightReport {
+    pub rgb_camera: CheckResult,
+    pub ir_camera: CheckResult,
+    pub model_pack: CheckResult,
+    pub detector: CheckResult,
+    pub exactly_one_face: CheckResult,
+    pub framing: CheckResult,
+    pub lighting: CheckResult,
+    pub sharpness: CheckResult,
+    pub face_size: CheckResult,
+    pub passive_liveness: CheckResult,
+    pub recognition_pipeline: CheckResult,
+    pub challenge_tracking: CheckResult,
+    pub overall: PreflightOutcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransactionHandle {
+    pub id: String,
+    pub owner_uid: u32,
+    pub expires_monotonic_ms: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VerifyRequest {
     pub local_user: String,
@@ -186,6 +244,38 @@ pub enum RepairStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde::{de::DeserializeOwned, Serialize};
+    use serde_json::{json, Value};
+
+    fn assert_json_round_trip<T>(value: &T, expected: Value)
+    where
+        T: std::fmt::Debug + PartialEq + Serialize + DeserializeOwned,
+    {
+        let serialized = serde_json::to_value(value).expect("public protocol value serializes");
+        assert_eq!(serialized, expected);
+
+        let decoded: T =
+            serde_json::from_value(serialized).expect("public protocol value deserializes");
+        assert_eq!(&decoded, value);
+    }
+
+    fn ready_preflight_report() -> HardwarePreflightReport {
+        HardwarePreflightReport {
+            rgb_camera: CheckResult::Pass,
+            ir_camera: CheckResult::NotRequired,
+            model_pack: CheckResult::Pass,
+            detector: CheckResult::Pass,
+            exactly_one_face: CheckResult::Pass,
+            framing: CheckResult::Pass,
+            lighting: CheckResult::Pass,
+            sharpness: CheckResult::Pass,
+            face_size: CheckResult::Pass,
+            passive_liveness: CheckResult::Pass,
+            recognition_pipeline: CheckResult::Pass,
+            challenge_tracking: CheckResult::NotRequired,
+            overall: PreflightOutcome::Ready,
+        }
+    }
 
     #[test]
     fn scaffold_protocol_crate_is_available() {
@@ -227,6 +317,225 @@ mod tests {
             assert!(
                 !debug.contains(forbidden),
                 "status debug output leaked forbidden word {forbidden}"
+            );
+        }
+    }
+
+    #[test]
+    fn safe_reasons_have_stable_kebab_case_representation() {
+        let cases = [
+            (SafeReason::NoFaceDetected, "no-face-detected"),
+            (SafeReason::MultipleFacesDetected, "multiple-faces-detected"),
+            (SafeReason::MoveCloser, "move-closer"),
+            (SafeReason::MoveBack, "move-back"),
+            (SafeReason::ImproveLighting, "improve-lighting"),
+            (SafeReason::HoldStill, "hold-still"),
+            (SafeReason::IrCameraUnavailable, "ir-camera-unavailable"),
+            (SafeReason::LivenessCheckFailed, "liveness-check-failed"),
+            (
+                SafeReason::RecognitionObservationUnavailable,
+                "recognition-observation-unavailable",
+            ),
+        ];
+
+        for (reason, expected) in cases {
+            assert_json_round_trip(&reason, json!(expected));
+        }
+    }
+
+    #[test]
+    fn check_results_have_stable_kebab_case_representation() {
+        let cases = [
+            (CheckResult::Pass, json!("pass")),
+            (
+                CheckResult::Fail {
+                    reason: SafeReason::MoveCloser,
+                },
+                json!({ "fail": { "reason": "move-closer" } }),
+            ),
+            (CheckResult::Unavailable, json!("unavailable")),
+            (CheckResult::NotConfigured, json!("not-configured")),
+            (CheckResult::NotRequired, json!("not-required")),
+        ];
+
+        for (result, expected) in cases {
+            assert_json_round_trip(&result, expected);
+        }
+    }
+
+    #[test]
+    fn preflight_outcomes_have_stable_kebab_case_representation() {
+        let cases = [
+            (PreflightOutcome::Ready, "ready"),
+            (PreflightOutcome::NotReady, "not-ready"),
+            (PreflightOutcome::Canceled, "canceled"),
+            (PreflightOutcome::TimedOut, "timed-out"),
+            (PreflightOutcome::Refused, "refused"),
+        ];
+
+        for (outcome, expected) in cases {
+            assert_json_round_trip(&outcome, json!(expected));
+        }
+    }
+
+    #[test]
+    fn fully_ready_preflight_report_uses_the_public_redacted_schema() {
+        let report = ready_preflight_report();
+
+        assert_json_round_trip(
+            &report,
+            json!({
+                "rgb_camera": "pass",
+                "ir_camera": "not-required",
+                "model_pack": "pass",
+                "detector": "pass",
+                "exactly_one_face": "pass",
+                "framing": "pass",
+                "lighting": "pass",
+                "sharpness": "pass",
+                "face_size": "pass",
+                "passive_liveness": "pass",
+                "recognition_pipeline": "pass",
+                "challenge_tracking": "not-required",
+                "overall": "ready",
+            }),
+        );
+    }
+
+    #[test]
+    fn failed_preflight_report_exposes_only_safe_corrective_reasons() {
+        let report = HardwarePreflightReport {
+            rgb_camera: CheckResult::Pass,
+            ir_camera: CheckResult::Unavailable,
+            model_pack: CheckResult::Pass,
+            detector: CheckResult::Pass,
+            exactly_one_face: CheckResult::Fail {
+                reason: SafeReason::MultipleFacesDetected,
+            },
+            framing: CheckResult::Fail {
+                reason: SafeReason::MoveBack,
+            },
+            lighting: CheckResult::Fail {
+                reason: SafeReason::ImproveLighting,
+            },
+            sharpness: CheckResult::Fail {
+                reason: SafeReason::HoldStill,
+            },
+            face_size: CheckResult::NotConfigured,
+            passive_liveness: CheckResult::Fail {
+                reason: SafeReason::LivenessCheckFailed,
+            },
+            recognition_pipeline: CheckResult::Fail {
+                reason: SafeReason::RecognitionObservationUnavailable,
+            },
+            challenge_tracking: CheckResult::NotRequired,
+            overall: PreflightOutcome::NotReady,
+        };
+
+        let serialized = serde_json::to_value(&report).expect("failed report serializes");
+        assert_eq!(
+            serialized,
+            json!({
+                "rgb_camera": "pass",
+                "ir_camera": "unavailable",
+                "model_pack": "pass",
+                "detector": "pass",
+                "exactly_one_face": {
+                    "fail": { "reason": "multiple-faces-detected" }
+                },
+                "framing": { "fail": { "reason": "move-back" } },
+                "lighting": { "fail": { "reason": "improve-lighting" } },
+                "sharpness": { "fail": { "reason": "hold-still" } },
+                "face_size": "not-configured",
+                "passive_liveness": {
+                    "fail": { "reason": "liveness-check-failed" }
+                },
+                "recognition_pipeline": {
+                    "fail": { "reason": "recognition-observation-unavailable" }
+                },
+                "challenge_tracking": "not-required",
+                "overall": "not-ready",
+            }),
+        );
+
+        let decoded: HardwarePreflightReport =
+            serde_json::from_value(serialized).expect("failed report deserializes");
+        assert_eq!(decoded, report);
+    }
+
+    #[test]
+    fn transaction_handle_round_trips_without_extra_context() {
+        let handle = TransactionHandle {
+            id: "preflight-01".to_string(),
+            owner_uid: 1000,
+            expires_monotonic_ms: 42_000,
+        };
+
+        assert_json_round_trip(
+            &handle,
+            json!({
+                "id": "preflight-01",
+                "owner_uid": 1000,
+                "expires_monotonic_ms": 42_000,
+            }),
+        );
+    }
+
+    #[test]
+    fn public_preflight_values_are_redacted_in_debug_and_serialized_forms() {
+        let report = ready_preflight_report();
+        let reasons = [
+            SafeReason::NoFaceDetected,
+            SafeReason::MultipleFacesDetected,
+            SafeReason::MoveCloser,
+            SafeReason::MoveBack,
+            SafeReason::ImproveLighting,
+            SafeReason::HoldStill,
+            SafeReason::IrCameraUnavailable,
+            SafeReason::LivenessCheckFailed,
+            SafeReason::RecognitionObservationUnavailable,
+        ];
+        let results = [
+            CheckResult::Pass,
+            CheckResult::Fail {
+                reason: SafeReason::NoFaceDetected,
+            },
+            CheckResult::Unavailable,
+            CheckResult::NotConfigured,
+            CheckResult::NotRequired,
+        ];
+        let outcomes = [
+            PreflightOutcome::Ready,
+            PreflightOutcome::NotReady,
+            PreflightOutcome::Canceled,
+            PreflightOutcome::TimedOut,
+            PreflightOutcome::Refused,
+        ];
+        let handle = TransactionHandle {
+            id: "preflight-02".to_string(),
+            owner_uid: 1000,
+            expires_monotonic_ms: 84_000,
+        };
+        let public_values = (&report, reasons, results, outcomes, &handle);
+        let values = format!(
+            "{public_values:?} {}",
+            serde_json::to_string(&public_values).expect("public preflight values serialize"),
+        )
+        .to_lowercase();
+
+        for forbidden in [
+            "landmark",
+            "tensor",
+            "confidence",
+            "score",
+            "threshold",
+            "plaintext",
+            "secret",
+            "key",
+        ] {
+            assert!(
+                !values.contains(forbidden),
+                "public preflight output leaked forbidden word {forbidden}"
             );
         }
     }

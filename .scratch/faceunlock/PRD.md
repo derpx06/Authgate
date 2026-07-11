@@ -46,7 +46,7 @@ Face Unlock is local and offline. It stores encrypted biometric template records
 20. As a user using IR/depth hardware, I want a recommended passwordless biometric path with passive liveness, so that supported hardware receives the strongest intended experience.
 21. As a user using an RGB webcam, I want Convenience Mode to be disabled by default and explained plainly, so that I understand the greater photo/video replay risk before enabling it.
 22. As an RGB Convenience Mode user, I want passive liveness, multiple-frame verification, high confidence thresholds, and a short request timeout, so that convenience does not mean no security controls.
-23. As a high-security user, I want face verification to be usable only after password authentication, so that face acts as a second factor and never alone satisfies PAM.
+23. As a high-security user, I want Strict mode to require a randomized active challenge on every face-authentication attempt while password remains available after face failure, so that stronger face checks still preserve a familiar recovery path.
 24. As a user, I want password authentication to remain available in every mode and for every enabled service, so that no security setting can remove my recovery path.
 25. As a user, I want to enroll only after proving my current Linux identity, so that an unattended session cannot silently receive an attacker’s face template.
 26. As a root administrator, I want an explicit administrative enrollment flow for another local account, so that managed systems retain a clear accountable exception.
@@ -131,14 +131,17 @@ Face Unlock is local and offline. It stores encrypted biometric template records
 - **Strict:** passive liveness plus a randomized active challenge on every attempt; intended for high-security use and preferentially paired with IR/depth hardware.
 - Active challenges are randomized from blink, left/right head turn, up/down head movement, and optional subtle smile. They must be short (target under two seconds), trackable, and fail closed.
 - IR/depth devices are the recommended passwordless route and may satisfy PAM after liveness under the selected policy. RGB can satisfy PAM only after the user explicitly enables and acknowledges RGB Convenience Mode. That mode requires passive liveness, multiple-frame verification, high confidence thresholds, short timeout, clear replay-risk warning, and permanent password fallback.
-- High Security Mode never allows face alone to satisfy PAM; it is a second factor after password authentication.
+- Strict strengthens each face attempt with an active challenge. A password is an alternative after face failure, not a prerequisite for starting the face attempt.
 
 ### Enrollment, template format, and privacy
 
 - Enrollment requires the user’s current Linux password or another already-approved PAM credential. Root may enroll another user only through a distinct explicit administrative flow.
-- A guided 5–15 second session gathers enough high-quality samples from natural straight, left/right, up/down, and neutral-expression poses. It continuously evaluates exactly-one-face, face size/distance, blur, illumination, occlusion, pose, and liveness and provides real-time corrective feedback.
+- Before candidate capture, enrollment runs a camera/model preflight and reports only redacted readiness checks and safe corrective guidance. A failed, canceled, timed-out, or refused preflight does not create or replace an enrollment.
+- A guided 5–15 second session gathers one person’s high-quality samples from natural straight, left/right, up/down, and neutral-expression poses into a multi-angle candidate. It continuously evaluates exactly-one-face, face size/distance, blur, illumination, occlusion, pose, and liveness and provides real-time corrective feedback.
+- The candidate must pass a bounded live candidate test before it may be committed. Only then may the daemon atomically replace the prior record. Failure discards the candidate and leaves the prior record intact.
+- After commit, a separate live test must pass before any PAM service can be enabled. A failed post-commit test keeps service integration disabled and password authentication available.
 - A successful enrollment produces one encrypted template record per Linux user, containing multiple normalized embeddings and metadata: schema/template version, model version, enrollment timestamp, aggregate quality score, and camera/model compatibility data as necessary. It stores no raw imagery by default.
-- Re-enrollment creates and validates a new record before atomically replacing the prior record. Failure leaves the prior record intact.
+- Re-enrollment creates, validates, and live-tests a new candidate before atomically replacing the prior record. Failure before commit leaves the prior record intact.
 - Template records use authenticated encryption with a vetted implementation of AES-256-GCM or XChaCha20-Poly1305; final cryptographic primitive selection must use the Rust ecosystem’s maintained audited library and be recorded in an ADR before implementation. Format versioning is mandatory.
 - Preferred key hierarchy: a random device-specific master encryption key is stored on disk only in TPM-protected wrapped/sealed form when TPM 2.0 is available. The TPM protects the key, not the templates themselves. Fallback: a strong random master key in a root-only `0600` system location; setup recommends LUKS/full-disk encryption but does not require it and displays the missing hardware-protection warning.
 - The daemon alone decrypts templates. The GUI, PAM module, diagnostics, logs, and IPC clients never receive keys or plaintext templates. Debug imagery is unavailable by default and, if built, requires a deliberate opt-in with encrypted retention and documented deletion.

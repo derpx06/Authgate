@@ -23,7 +23,7 @@ The canonical product record is `.scratch/faceunlock/PRD.md`. Read it before cha
 - GUI/PAM/CLI never read keys, plaintext templates, or raw camera frames. Raw images are not retained by default.
 - Every verification is time-bounded and fails safely to password on any error, loss, cancellation, or uncertainty. Never silently lower thresholds or retry indefinitely.
 - All privileged changes use the Polkit helper, show preview and backups, validate, and roll back on failure.
-- RGB passwordless PAM use is disabled by default and requires acknowledged Convenience Mode. IR/depth is preferred. Strict mode requires password plus face.
+- RGB passwordless PAM use is disabled by default and requires acknowledged Convenience Mode. IR/depth is preferred. Strict mode requires an active challenge on every face attempt; a password remains available after face failure.
 
 ## Working agreement
 
