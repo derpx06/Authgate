@@ -218,6 +218,7 @@ dependencies = [
  "authgate-protocol",
  "thiserror",
  "tracing",
+ "zbus",
 ]
 
 [[package]]
