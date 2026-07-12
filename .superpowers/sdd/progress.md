@@ -1,0 +1,11 @@
+# Authgate production implementation ledger
+
+Baseline: `0548686` on `main`; implementation branch `codex/authgate-production`.
+
+Task 0: complete (`a8eb3b4`, `5d2340a`; imported GTK formatting and lockfile normalized; full baseline verification passed)
+
+Task 1: complete (`5d2340a..40272f4`; redacted preflight protocol and canonical docs; spec PASS, quality APPROVED)
+
+Task 2: complete (`40272f4..d1a9811`; candidate and saved-enrollment test protocols; spec PASS, quality APPROVED)
+
+Task 3: complete (`885837b`; shared camera-operation gate and fake-backed hardware-preflight coordinator; full verification passed)
