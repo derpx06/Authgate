@@ -17,3 +17,5 @@ Task 5: complete (`9446f6b`; live read-only protocol-v1 D-Bus service and privat
 Task 6: complete (`50a9df3`; authgatectl status/doctor use versioned D-Bus proxy with generic password-safe failure; full verification passed)
 
 Task 7: complete (`9e5cb49`; fail-closed self-service caller/seat policy over resolved D-Bus and logind facts; full verification passed)
+
+Task 8: complete (`27455c0`; system-D-Bus peer credentials and logind session facts resolve fail-closed, with deterministic and live host evidence; full verification passed)
