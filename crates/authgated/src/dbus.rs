@@ -1,6 +1,7 @@
 use authgate_protocol::{
     HardwarePreflightReport, PreflightOutcome, SystemStatus, VerifyOutcome, VerifyRequest,
 };
+use std::sync::Arc;
 
 use crate::camera_operation::CameraOperationGate;
 use crate::preflight::{
@@ -8,6 +9,7 @@ use crate::preflight::{
     HardwarePreflightRequest,
 };
 use crate::transaction::{VerificationAdapters, VerifyCoordinator};
+use crate::transaction_registry::TransactionRegistry;
 use crate::FakeHealthProvider;
 
 pub const BUS_NAME: &str = "org.authgate.Authgate1";
@@ -19,16 +21,29 @@ pub struct AuthgateDaemon {
     health: FakeHealthProvider,
     verify_coordinator: VerifyCoordinator,
     preflight_coordinator: HardwarePreflightCoordinator,
+    transaction_registry: Arc<TransactionRegistry>,
 }
 
 impl AuthgateDaemon {
     pub fn new(health: FakeHealthProvider) -> Self {
+        Self::with_transaction_registry(health, Arc::new(TransactionRegistry::default()))
+    }
+
+    pub fn with_transaction_registry(
+        health: FakeHealthProvider,
+        transaction_registry: Arc<TransactionRegistry>,
+    ) -> Self {
         let camera_gate = CameraOperationGate::default();
         Self {
             health,
             verify_coordinator: VerifyCoordinator::with_camera_gate(camera_gate.clone()),
             preflight_coordinator: HardwarePreflightCoordinator::with_camera_gate(camera_gate),
+            transaction_registry,
         }
+    }
+
+    pub fn transaction_registry(&self) -> Arc<TransactionRegistry> {
+        Arc::clone(&self.transaction_registry)
     }
 
     pub fn status(&self) -> SystemStatus {

@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 authgate-protocol = { path = "../authgate-protocol" }
+futures-util.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 zbus.workspace = true

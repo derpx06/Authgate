@@ -19,6 +19,7 @@ license = "MPL-2.0"
 version = "0.1.0"
 
 [workspace.dependencies]
+futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 tracing = "0.1"

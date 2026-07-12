@@ -56,9 +56,12 @@ and discard paths must re-resolve and exactly match the bound caller. Expiry,
 caller disconnect, session loss, or seat loss removes matching registrations
 and trips the same cancellation flag read by the preflight and verification
 state machines. A completed transaction is removed without being retroactively
-marked canceled. The portable core exposes explicit disconnect/session/seat
-event entry points; wiring them to long-lived system-bus signal monitors is a
-separate service-lifecycle gate before camera-owning methods may be exported.
+marked canceled. The daemon executable subscribes to D-Bus
+`NameOwnerChanged` and logind `SessionRemoved` and `SeatRemoved` for the life
+of the process. A subscription or decoding failure terminates the daemon so it
+cannot continue with stale ownership coverage. Session `Active` transitions
+still require revalidation at the future camera-operation boundary; no
+camera-owning method is exported yet.
 
 ### Camera manager
 

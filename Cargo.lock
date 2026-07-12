@@ -226,6 +226,7 @@ name = "authgated"
 version = "0.1.0"
 dependencies = [
  "authgate-protocol",
+ "futures-util",
  "thiserror",
  "tracing",
  "zbus",

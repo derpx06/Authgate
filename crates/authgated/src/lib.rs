@@ -8,6 +8,7 @@ use authgate_protocol::{Readiness, SystemStatus};
 pub mod caller;
 mod camera_operation;
 pub mod dbus;
+pub mod lifecycle;
 pub mod logind;
 pub mod preflight;
 pub mod service;
@@ -28,6 +29,9 @@ mod task8_tests;
 
 #[cfg(test)]
 mod task9_tests;
+
+#[cfg(test)]
+mod task10_tests;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FakeHealthProvider;
