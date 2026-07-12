@@ -21,3 +21,5 @@ Task 7: complete (`9e5cb49`; fail-closed self-service caller/seat policy over re
 Task 8: complete (`27455c0`; system-D-Bus peer credentials and logind session facts resolve fail-closed, with deterministic and live host evidence; full verification passed)
 
 Task 9: complete (`fb2603f`; caller-bound transaction registry with owner-only lifecycle, expiry/disconnect/session/seat cancellation, and shared capture cancellation token; full verification passed)
+
+Task 10: complete (`d95192a`; fail-stop D-Bus caller and logind session/seat lifecycle monitors share the daemon transaction registry, with live subscription evidence; full verification passed)
