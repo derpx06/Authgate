@@ -21,6 +21,11 @@ Polkit helper <── Polkit ── GTK / CLI              ├─ verification e
 
 Only `authgated` accesses camera frames or decrypted embeddings. The GUI can render a preview only from a short-lived daemon-managed setup/test session. PAM remains deliberately tiny: it turns a daemon result into PAM control flow and does not contain models, crypto, or V4L2 behavior.
 
+`authgatectl status` and `authgatectl doctor` use the shared blocking protocol-v1
+D-Bus proxy. They verify the daemon protocol version before accepting status;
+connection, method, or version failures remain generic and do not expose
+transport internals or alter password authentication.
+
 ## Component contracts
 
 ### `authgated`

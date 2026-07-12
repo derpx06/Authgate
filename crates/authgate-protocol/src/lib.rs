@@ -16,7 +16,8 @@ pub mod dbus {
     #[zbus::proxy(
         interface = "org.authgate.Authgate1",
         default_service = "org.authgate.Authgate1",
-        default_path = "/org/authgate/Authgate1"
+        default_path = "/org/authgate/Authgate1",
+        gen_blocking = true
     )]
     pub trait Authgate {
         fn get_protocol_version(&self) -> zbus::Result<u32>;
