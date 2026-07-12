@@ -13,3 +13,5 @@ Task 3: complete (`885837b`; shared camera-operation gate and fake-backed hardwa
 Task 4: complete (`974bb66`; production GTK identity, metadata validation, Meson build/install staging, and canonical docs; full verification passed)
 
 Task 5: complete (`9446f6b`; live read-only protocol-v1 D-Bus service and private wire round-trip; full verification passed)
+
+Task 6: complete (`50a9df3`; authgatectl status/doctor use versioned D-Bus proxy with generic password-safe failure; full verification passed)
