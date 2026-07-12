@@ -17,6 +17,55 @@ pub struct ResolvedCaller {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PeerFacts {
+    pub(crate) uid: u32,
+    pub(crate) pid: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SessionFacts {
+    pub(crate) id: String,
+    pub(crate) uid: u32,
+    pub(crate) seat_id: String,
+    pub(crate) class: SessionClass,
+    pub(crate) active: bool,
+    pub(crate) remote: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResolveError {
+    MissingSender,
+    PeerCredentialsUnavailable,
+    SessionUnavailable,
+}
+
+pub(crate) trait CallerFactsSource {
+    async fn peer_facts(&self, unique_name: &str) -> Result<PeerFacts, ResolveError>;
+    async fn session_facts(&self, pid: u32) -> Result<SessionFacts, ResolveError>;
+}
+
+pub(crate) async fn resolve_caller(
+    unique_name: Option<&str>,
+    source: &impl CallerFactsSource,
+) -> Result<ResolvedCaller, ResolveError> {
+    let unique_name = unique_name.ok_or(ResolveError::MissingSender)?;
+    let peer = source.peer_facts(unique_name).await?;
+    let session = source.session_facts(peer.pid).await?;
+
+    Ok(ResolvedCaller {
+        unique_name: unique_name.to_string(),
+        bus_uid: peer.uid,
+        pid: peer.pid,
+        session_id: session.id,
+        session_uid: session.uid,
+        seat_id: session.seat_id,
+        class: session.class,
+        active: session.active,
+        remote: session.remote,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionClass {
     User,
     Greeter,

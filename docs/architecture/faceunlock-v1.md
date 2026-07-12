@@ -41,6 +41,13 @@ class `user`. Greeter and lock-screen classes are not accepted by self-service;
 they require separately tested PAM-service policies. Internal refusal details
 map to one generic public refusal.
 
+The system-bus resolver obtains the sender's UID and PID from
+`org.freedesktop.DBus`, resolves the PID with logind's exact
+`GetSessionByPID` member, and reads `Id`, `User`, `Seat`, `Class`, `Active`, and
+`Remote` from that session object. A missing sender, unavailable credentials,
+unknown PID/session, malformed property, or bus failure produces no caller and
+cannot fall back to process environment variables or UID-only authorization.
+
 ### Camera manager
 
 The manager resolves an enrolled persistent identity, preferring stable V4L2 identifiers and validating hardware metadata. It never treats `/dev/videoN` as identity. It opens one selected camera only during a daemon-owned transaction and serializes access. A missing, mismatched, unhealthy, or busy selected camera becomes an unavailable result; it never falls back to another webcam.
