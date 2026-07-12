@@ -34,6 +34,13 @@ Runs as the privileged system service over system D-Bus, as selected by ADR-001.
 
 `Verify` is the highest-value seam. Its observable outcomes must distinguish successful verification from rejected face/liveness, unavailable hardware, expired request, canceled request, and unavailable/not-enrolled configuration. PAM must map every non-success to continuation of normal password authentication.
 
+Self-service setup operations require one resolved caller record whose D-Bus
+UID agrees with the logind session UID and requested target UID. The session
+must be local, active, attached to a non-empty physical seat, and have logind
+class `user`. Greeter and lock-screen classes are not accepted by self-service;
+they require separately tested PAM-service policies. Internal refusal details
+map to one generic public refusal.
+
 ### Camera manager
 
 The manager resolves an enrolled persistent identity, preferring stable V4L2 identifiers and validating hardware metadata. It never treats `/dev/videoN` as identity. It opens one selected camera only during a daemon-owned transaction and serializes access. A missing, mismatched, unhealthy, or busy selected camera becomes an unavailable result; it never falls back to another webcam.
