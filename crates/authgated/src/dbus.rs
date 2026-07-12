@@ -1,5 +1,12 @@
-use authgate_protocol::{SystemStatus, VerifyOutcome, VerifyRequest};
+use authgate_protocol::{
+    HardwarePreflightReport, PreflightOutcome, SystemStatus, VerifyOutcome, VerifyRequest,
+};
 
+use crate::camera_operation::CameraOperationGate;
+use crate::preflight::{
+    terminal_report, HardwarePreflightAdapters, HardwarePreflightCoordinator,
+    HardwarePreflightRequest,
+};
 use crate::transaction::{VerificationAdapters, VerifyCoordinator};
 use crate::FakeHealthProvider;
 
@@ -7,17 +14,20 @@ pub const BUS_NAME: &str = "org.authgate.Authgate1";
 pub const OBJECT_PATH: &str = "/org/authgate/Authgate1";
 pub const INTERFACE_NAME: &str = "org.authgate.Authgate1";
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct AuthgateDaemon {
     health: FakeHealthProvider,
-    coordinator: VerifyCoordinator,
+    verify_coordinator: VerifyCoordinator,
+    preflight_coordinator: HardwarePreflightCoordinator,
 }
 
 impl AuthgateDaemon {
     pub fn new(health: FakeHealthProvider) -> Self {
+        let camera_gate = CameraOperationGate::default();
         Self {
             health,
-            coordinator: VerifyCoordinator::default(),
+            verify_coordinator: VerifyCoordinator::with_camera_gate(camera_gate.clone()),
+            preflight_coordinator: HardwarePreflightCoordinator::with_camera_gate(camera_gate),
         }
     }
 
@@ -30,9 +40,20 @@ impl AuthgateDaemon {
         request: VerifyRequest,
         adapters: &mut A,
     ) -> VerifyOutcome {
-        match self.coordinator.start(request) {
+        match self.verify_coordinator.start(request) {
             Ok(transaction) => transaction.run(adapters),
             Err(outcome) => outcome,
+        }
+    }
+
+    pub fn hardware_preflight_with<A: HardwarePreflightAdapters>(
+        &self,
+        request: HardwarePreflightRequest,
+        adapters: &mut A,
+    ) -> HardwarePreflightReport {
+        match self.preflight_coordinator.start(request) {
+            Ok(transaction) => transaction.run(adapters),
+            Err(_) => terminal_report(PreflightOutcome::NotReady),
         }
     }
 
@@ -45,7 +66,13 @@ impl AuthgateDaemon {
         &self,
         request: VerifyRequest,
     ) -> Result<crate::transaction::VerifyTransaction, VerifyOutcome> {
-        self.coordinator.start(request)
+        self.verify_coordinator.start(request)
+    }
+}
+
+impl Default for AuthgateDaemon {
+    fn default() -> Self {
+        Self::new(FakeHealthProvider::default())
     }
 }
 

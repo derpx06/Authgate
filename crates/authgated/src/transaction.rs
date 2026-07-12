@@ -2,6 +2,8 @@ use authgate_protocol::{SecurityMode, VerifyOutcome, VerifyRequest};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
+use crate::camera_operation::{CameraOperationGate, CameraOperationPermit};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Authorization {
     Granted,
@@ -55,25 +57,26 @@ pub trait VerificationAdapters {
 
 #[derive(Debug, Default)]
 pub struct VerifyCoordinator {
-    active: Arc<AtomicBool>,
+    camera_gate: CameraOperationGate,
     next_id: AtomicU64,
 }
 
 impl VerifyCoordinator {
-    pub fn start(&self, request: VerifyRequest) -> Result<VerifyTransaction, VerifyOutcome> {
-        if self
-            .active
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .is_err()
-        {
-            return Err(VerifyOutcome::Busy);
+    pub(crate) fn with_camera_gate(camera_gate: CameraOperationGate) -> Self {
+        Self {
+            camera_gate,
+            next_id: AtomicU64::new(0),
         }
+    }
+
+    pub fn start(&self, request: VerifyRequest) -> Result<VerifyTransaction, VerifyOutcome> {
+        let camera_permit = self.camera_gate.try_acquire().ok_or(VerifyOutcome::Busy)?;
 
         let transaction_id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
         Ok(VerifyTransaction {
             transaction_id,
             request,
-            active: self.active.clone(),
+            _camera_permit: camera_permit,
             canceled: Arc::new(AtomicBool::new(false)),
         })
     }
@@ -83,7 +86,7 @@ impl VerifyCoordinator {
 pub struct VerifyTransaction {
     transaction_id: u64,
     request: VerifyRequest,
-    active: Arc<AtomicBool>,
+    _camera_permit: CameraOperationPermit,
     canceled: Arc<AtomicBool>,
 }
 
@@ -97,9 +100,7 @@ impl VerifyTransaction {
     }
 
     pub fn run<A: VerificationAdapters>(self, adapters: &mut A) -> VerifyOutcome {
-        let outcome = self.run_inner(adapters);
-        self.active.store(false, Ordering::SeqCst);
-        outcome
+        self.run_inner(adapters)
     }
 
     fn run_inner<A: VerificationAdapters>(&self, adapters: &mut A) -> VerifyOutcome {
@@ -179,12 +180,6 @@ impl VerifyTransaction {
 
     fn is_canceled(&self) -> bool {
         self.canceled.load(Ordering::SeqCst)
-    }
-}
-
-impl Drop for VerifyTransaction {
-    fn drop(&mut self) {
-        self.active.store(false, Ordering::SeqCst);
     }
 }
 
