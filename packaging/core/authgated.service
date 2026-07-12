@@ -1,0 +1,40 @@
+[Unit]
+Description=Authgate local biometric authentication service
+Documentation=https://github.com/derpx06/Authgate
+After=dbus.service systemd-logind.service
+Wants=dbus.service systemd-logind.service
+
+[Service]
+Type=dbus
+BusName=org.authgate.Authgate1
+ExecStart=/usr/libexec/authgated
+User=root
+Group=root
+Restart=on-failure
+RestartSec=1s
+RuntimeDirectory=authgate
+RuntimeDirectoryMode=0700
+StateDirectory=authgate
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+Alias=dbus-org.authgate.Authgate1.service

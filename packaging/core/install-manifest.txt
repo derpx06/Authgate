@@ -1,0 +1,8 @@
+# mode  source                                      destination
+0755    target/release/authgated                    /usr/libexec/authgated
+0644    packaging/core/authgated.service            /usr/lib/systemd/system/authgated.service
+0644    packaging/core/org.authgate.Authgate1.conf  /usr/share/dbus-1/system.d/org.authgate.Authgate1.conf
+0644    packaging/core/org.authgate.Authgate1.service /usr/share/dbus-1/system-services/org.authgate.Authgate1.service
+
+# This manifest intentionally contains no PAM file, PAM profile, camera
+# selection, model download, enrollment, or post-install enablement action.

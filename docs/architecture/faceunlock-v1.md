@@ -151,6 +151,16 @@ Enrollment requires the account’s existing password or another already-approve
 
 The app can guide native `apt`/`dnf`/`pacman` actions through the privileged helper. It does not own a generic updater or retrieve arbitrary URLs.
 
+The current distro-neutral `authgate-core` inputs place `authgated` in
+`/usr/libexec`, install a `Type=dbus` systemd unit for
+`org.authgate.Authgate1`, and install matching system-bus activation and policy
+files. Root alone may own the name. The default policy grants local callers the
+current redacted `GetProtocolVersion` and `GetStatus` methods plus standard peer
+and introspection calls; it does not grant unrestricted access to future
+methods. The unit creates private runtime/state directories and applies
+filesystem, namespace, network, kernel, and privilege hardening without adding
+PAM installation hooks.
+
 ## Delivery invariant
 
 No package may enable a PAM service until the same release has disposable-VM tests proving that `disable`, `restore-backup`, and `repair` leave the target service password-capable. No model pack may be marketed or enabled for a security mode until it passes the defined benchmark, liveness, compatibility, and licensing gates.

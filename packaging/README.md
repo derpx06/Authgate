@@ -12,3 +12,15 @@ Planned package families:
 
 Package installation must remain inert: no PAM service is enabled, no camera is
 selected, and no user is enrolled merely because files were installed.
+
+## Core system-service metadata
+
+`packaging/core/` contains the distro-neutral daemon inputs for
+`authgate-core`: a hardened systemd D-Bus unit, system-bus activation
+descriptor, member-scoped system-bus policy, and PAM-inert install manifest.
+
+Validate them with `sh packaging/tests/validate-core-service.sh`.
+
+These are package inputs, not finished Debian, RPM, or Arch recipes. Installing
+them may make the read-only daemon D-Bus-activatable, but it does not enable a
+PAM service, select a camera, install a model, or enroll a face.
