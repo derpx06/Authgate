@@ -6,9 +6,27 @@
 //! biometric scores.
 
 use serde::{Deserialize, Serialize};
+use zvariant::Type;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub mod dbus {
+    use super::SystemStatus;
+
+    pub const PROTOCOL_VERSION: u32 = 1;
+
+    #[zbus::proxy(
+        interface = "org.authgate.Authgate1",
+        default_service = "org.authgate.Authgate1",
+        default_path = "/org/authgate/Authgate1"
+    )]
+    pub trait Authgate {
+        fn get_protocol_version(&self) -> zbus::Result<u32>;
+        fn get_status(&self) -> zbus::Result<SystemStatus>;
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "kebab-case")]
+#[zvariant(signature = "s")]
 pub enum Readiness {
     Ready,
     Missing,
@@ -178,26 +196,27 @@ impl VerifyOutcome {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct DaemonStatus {
     pub state: Readiness,
     pub version: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RuntimeStatus {
     pub state: Readiness,
     pub detail: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct ModelPackStatus {
     pub state: Readiness,
     pub active_pack: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "kebab-case")]
+#[zvariant(signature = "s")]
 pub enum CameraState {
     Unconfigured,
     Selected,
@@ -205,33 +224,34 @@ pub enum CameraState {
     Unavailable,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct CameraStatus {
     pub state: CameraState,
     pub selected_label: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "kebab-case")]
+#[zvariant(signature = "s")]
 pub enum EnrollmentState {
     Missing,
     Present,
     Invalid,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct EnrollmentStatus {
     pub state: EnrollmentState,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct PamServiceStatus {
     pub service: String,
     pub enabled: bool,
     pub state: Readiness,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct SystemStatus {
     pub daemon: DaemonStatus,
     pub runtime: RuntimeStatus,

@@ -25,7 +25,7 @@ Only `authgated` accesses camera frames or decrypted embeddings. The GUI can ren
 
 ### `authgated`
 
-Runs as the privileged system service. Its operations are logically `Verify`, `Enroll`, `Delete`, and `Status`; a later ADR chooses D-Bus or a credential-authenticated Unix socket. The choice must bind callers to local process identity, requested Linux account, active seat, PAM service, and transaction expiry. Long operations are cancellable transactions, not an indefinitely blocking global call.
+Runs as the privileged system service over system D-Bus, as selected by ADR-001. Protocol version 1 currently exposes only the read-only `GetProtocolVersion` and redacted `GetStatus` methods. Later camera-owning methods must bind callers to local process identity, requested Linux account, active seat, PAM service, and transaction expiry before they are exported. Long operations are cancellable transactions, not an indefinitely blocking global call.
 
 `Verify` is the highest-value seam. Its observable outcomes must distinguish successful verification from rejected face/liveness, unavailable hardware, expired request, canceled request, and unavailable/not-enrolled configuration. PAM must map every non-success to continuation of normal password authentication.
 

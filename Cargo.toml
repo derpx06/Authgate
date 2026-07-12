@@ -22,3 +22,5 @@ version = "0.1.0"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 tracing = "0.1"
+zbus = { version = "5", features = ["option-as-array", "p2p"] }
+zvariant = { version = "5", features = ["option-as-array"] }
