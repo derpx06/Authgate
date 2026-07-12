@@ -15,3 +15,5 @@ Task 4: complete (`974bb66`; production GTK identity, metadata validation, Meson
 Task 5: complete (`9446f6b`; live read-only protocol-v1 D-Bus service and private wire round-trip; full verification passed)
 
 Task 6: complete (`50a9df3`; authgatectl status/doctor use versioned D-Bus proxy with generic password-safe failure; full verification passed)
+
+Task 7: complete (`9e5cb49`; fail-closed self-service caller/seat policy over resolved D-Bus and logind facts; full verification passed)
