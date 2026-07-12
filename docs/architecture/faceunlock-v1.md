@@ -48,6 +48,18 @@ The system-bus resolver obtains the sender's UID and PID from
 unknown PID/session, malformed property, or bus failure produces no caller and
 cannot fall back to process environment variables or UID-only authorization.
 
+After authorization, the daemon transaction registry binds the operation to
+the caller's D-Bus unique name, UID, PID, logind session ID, physical seat,
+target UID, operation kind, and monotonic expiry. Transaction IDs are
+identifiers rather than bearer credentials: observe, cancel, finish, commit,
+and discard paths must re-resolve and exactly match the bound caller. Expiry,
+caller disconnect, session loss, or seat loss removes matching registrations
+and trips the same cancellation flag read by the preflight and verification
+state machines. A completed transaction is removed without being retroactively
+marked canceled. The portable core exposes explicit disconnect/session/seat
+event entry points; wiring them to long-lived system-bus signal monitors is a
+separate service-lifecycle gate before camera-owning methods may be exported.
+
 ### Camera manager
 
 The manager resolves an enrolled persistent identity, preferring stable V4L2 identifiers and validating hardware metadata. It never treats `/dev/videoN` as identity. It opens one selected camera only during a daemon-owned transaction and serializes access. A missing, mismatched, unhealthy, or busy selected camera becomes an unavailable result; it never falls back to another webcam.

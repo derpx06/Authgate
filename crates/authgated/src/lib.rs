@@ -12,6 +12,7 @@ pub mod logind;
 pub mod preflight;
 pub mod service;
 pub mod transaction;
+pub mod transaction_registry;
 
 #[cfg(test)]
 mod task3_tests;
@@ -24,6 +25,9 @@ mod task7_tests;
 
 #[cfg(test)]
 mod task8_tests;
+
+#[cfg(test)]
+mod task9_tests;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FakeHealthProvider;

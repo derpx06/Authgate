@@ -28,7 +28,8 @@ Face Unlock is a local convenience/biometric factor with explicit assurance tier
 | Threat | Required response |
 |---|---|
 | Photo/video/replay against face auth | Passive liveness on every attempt; randomized active challenge in Balanced uncertainty and always in Strict; public RGB limitation warning; explicit RGB opt-in; password fallback. |
-| Remote process abuses face verification | Local active-seat check before camera access; reject SSH, remote desktop, inactive/background sessions; bind request to caller and expiry. |
+| Remote process abuses face verification | Local active-seat check before camera access; reject SSH, remote desktop, inactive/background sessions; bind each request to the caller's D-Bus name, UID, PID, logind session, physical seat, target UID, operation kind, and monotonic expiry; exact-owner checks guard later operations. |
+| Authorized client disconnects or loses its active session/seat during capture | Caller disconnect, session loss, seat loss, and expiry remove matching registrations and trip the same cancellation token consumed by capture state machines before subsequent hardware work. Production signal-monitor wiring is required before camera-owning D-Bus methods are enabled. |
 | Attacker substitutes another webcam | Persistent camera identity; never auto-switch; mismatch/unavailable becomes password fallback; post-login recovery is deliberate. |
 | Camera hang/model stall creates denial or bypass | Whole-transaction timeout begins before camera; cancellation and terminal failure outcomes; no infinite retry or degraded threshold. |
 | Weak/attacker-led enrollment | Existing account credential required; exactly one face; guided multi-sample quality/liveness gates; atomic replacement; distinct root-admin flow. |

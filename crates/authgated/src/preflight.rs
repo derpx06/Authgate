@@ -1,10 +1,8 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-
 use authgate_protocol::{CheckResult, HardwarePreflightReport, PreflightOutcome};
 
 use crate::camera_operation::{CameraOperationGate, CameraOperationPermit};
 use crate::transaction::{Authorization, CameraStep};
+use crate::transaction_registry::CancellationFlag;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HardwarePreflightRequest {
@@ -33,11 +31,19 @@ impl HardwarePreflightCoordinator {
         &self,
         request: HardwarePreflightRequest,
     ) -> Result<HardwarePreflightTransaction, PreflightBusy> {
+        self.start_with_cancellation(request, CancellationFlag::default())
+    }
+
+    pub(crate) fn start_with_cancellation(
+        &self,
+        request: HardwarePreflightRequest,
+        cancellation: CancellationFlag,
+    ) -> Result<HardwarePreflightTransaction, PreflightBusy> {
         let camera_permit = self.camera_gate.try_acquire().ok_or(PreflightBusy)?;
 
         Ok(HardwarePreflightTransaction {
             request,
-            canceled: Arc::new(AtomicBool::new(false)),
+            cancellation,
             _camera_permit: camera_permit,
         })
     }
@@ -49,13 +55,13 @@ pub(crate) struct PreflightBusy;
 #[derive(Debug)]
 pub struct HardwarePreflightTransaction {
     request: HardwarePreflightRequest,
-    canceled: Arc<AtomicBool>,
+    cancellation: CancellationFlag,
     _camera_permit: CameraOperationPermit,
 }
 
 impl HardwarePreflightTransaction {
     pub fn cancel(&self) {
-        self.canceled.store(true, Ordering::SeqCst);
+        self.cancellation.cancel();
     }
 
     pub fn run<A: HardwarePreflightAdapters>(self, adapters: &mut A) -> HardwarePreflightReport {
@@ -98,7 +104,7 @@ impl HardwarePreflightTransaction {
     }
 
     fn is_canceled(&self) -> bool {
-        self.canceled.load(Ordering::SeqCst)
+        self.cancellation.is_canceled()
     }
 }
 

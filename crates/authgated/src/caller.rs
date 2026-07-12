@@ -89,6 +89,7 @@ pub struct AuthorizedCaller {
     pub unique_name: String,
     pub uid: u32,
     pub pid: u32,
+    pub session_id: String,
     pub seat_id: String,
 }
 
@@ -135,6 +136,7 @@ pub fn authorize_self_service(
         unique_name: caller.unique_name.clone(),
         uid: caller.bus_uid,
         pid: caller.pid,
+        session_id: caller.session_id.clone(),
         seat_id: caller.seat_id.clone(),
     })
 }

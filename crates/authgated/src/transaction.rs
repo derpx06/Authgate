@@ -1,8 +1,8 @@
 use authgate_protocol::{SecurityMode, VerifyOutcome, VerifyRequest};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::camera_operation::{CameraOperationGate, CameraOperationPermit};
+use crate::transaction_registry::CancellationFlag;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Authorization {
@@ -70,6 +70,14 @@ impl VerifyCoordinator {
     }
 
     pub fn start(&self, request: VerifyRequest) -> Result<VerifyTransaction, VerifyOutcome> {
+        self.start_with_cancellation(request, CancellationFlag::default())
+    }
+
+    pub(crate) fn start_with_cancellation(
+        &self,
+        request: VerifyRequest,
+        cancellation: CancellationFlag,
+    ) -> Result<VerifyTransaction, VerifyOutcome> {
         let camera_permit = self.camera_gate.try_acquire().ok_or(VerifyOutcome::Busy)?;
 
         let transaction_id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
@@ -77,7 +85,7 @@ impl VerifyCoordinator {
             transaction_id,
             request,
             _camera_permit: camera_permit,
-            canceled: Arc::new(AtomicBool::new(false)),
+            cancellation,
         })
     }
 }
@@ -87,7 +95,7 @@ pub struct VerifyTransaction {
     transaction_id: u64,
     request: VerifyRequest,
     _camera_permit: CameraOperationPermit,
-    canceled: Arc<AtomicBool>,
+    cancellation: CancellationFlag,
 }
 
 impl VerifyTransaction {
@@ -96,7 +104,7 @@ impl VerifyTransaction {
     }
 
     pub fn cancel(&self) {
-        self.canceled.store(true, Ordering::SeqCst);
+        self.cancellation.cancel();
     }
 
     pub fn run<A: VerificationAdapters>(self, adapters: &mut A) -> VerifyOutcome {
@@ -179,7 +187,7 @@ impl VerifyTransaction {
     }
 
     fn is_canceled(&self) -> bool {
-        self.canceled.load(Ordering::SeqCst)
+        self.cancellation.is_canceled()
     }
 }
 
