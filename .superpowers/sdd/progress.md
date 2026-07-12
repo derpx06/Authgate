@@ -11,3 +11,5 @@ Task 2: complete (`40272f4..d1a9811`; candidate and saved-enrollment test protoc
 Task 3: complete (`885837b`; shared camera-operation gate and fake-backed hardware-preflight coordinator; full verification passed)
 
 Task 4: complete (`974bb66`; production GTK identity, metadata validation, Meson build/install staging, and canonical docs; full verification passed)
+
+Task 5: complete (`9446f6b`; live read-only protocol-v1 D-Bus service and private wire round-trip; full verification passed)
