@@ -1,6 +1,6 @@
 desktop_file = i18n.merge_file(
-        input: 'authgate.derpx06.com.desktop.in',
-       output: 'authgate.derpx06.com.desktop',
+        input: 'org.authgate.Authgate.desktop.in',
+       output: 'org.authgate.Authgate.desktop',
          type: 'desktop',
        po_dir: '../po',
       install: true,
@@ -13,8 +13,8 @@ if desktop_utils.found()
 endif
 
 appstream_file = i18n.merge_file(
-        input: 'authgate.derpx06.com.metainfo.xml.in',
-       output: 'authgate.derpx06.com.metainfo.xml',
+        input: 'org.authgate.Authgate.metainfo.xml.in',
+       output: 'org.authgate.Authgate.metainfo.xml',
        po_dir: '../po',
       install: true,
   install_dir: get_option('datadir') / 'metainfo'
@@ -24,7 +24,7 @@ appstreamcli = find_program('appstreamcli', required: false, disabler: true)
 test('Validate appstream file', appstreamcli,
      args: ['validate', '--no-net', '--explain', appstream_file])
 
-install_data('authgate.derpx06.com.gschema.xml',
+install_data('org.authgate.Authgate.gschema.xml',
   install_dir: get_option('datadir') / 'glib-2.0' / 'schemas'
 )
 
@@ -37,8 +37,8 @@ test('Validate schema file',
 service_conf = configuration_data()
 service_conf.set('bindir', get_option('prefix') / get_option('bindir'))
 configure_file(
-  input: 'authgate.derpx06.com.service.in',
-  output: 'authgate.derpx06.com.service',
+  input: 'org.authgate.Authgate.service.in',
+  output: 'org.authgate.Authgate.service',
   configuration: service_conf,
   install_dir: get_option('datadir') / 'dbus-1' / 'services'
 )

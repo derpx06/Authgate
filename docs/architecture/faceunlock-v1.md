@@ -105,6 +105,11 @@ Enrollment requires the account’s existing password or another already-approve
 
 ## Package and runtime model
 
+- The unprivileged GTK application uses application ID
+  `org.authgate.Authgate`, the matching resource base
+  `/org/authgate/Authgate`, and a same-named desktop launcher and session-bus
+  activation service. These are separate from the privileged daemon's system
+  D-Bus name, `org.authgate.Authgate1`.
 - Core package: GTK app, daemon, PAM module, Polkit helper, CLI, unit/config/log/repair tooling.
 - Vision runtime package: ONNX Runtime, camera/preprocessing dependencies, common runtime libraries.
 - Model pack: signed versioned detector/recognizer/liveness assets plus manifest. It is optional at core installation, required for operation.

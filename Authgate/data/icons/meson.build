@@ -1,4 +1,4 @@
-application_id = 'authgate.derpx06.com'
+application_id = 'org.authgate.Authgate'
 
 scalable_dir = 'hicolor' / 'scalable' / 'apps'
 install_data(

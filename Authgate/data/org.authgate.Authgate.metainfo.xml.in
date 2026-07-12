@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.authgate.Authgate</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Authgate</name>
+  <summary>Set up local face authentication</summary>
+  <description>
+    <p>
+      Authgate guides you through checking compatible cameras, enrolling your
+      face, and testing local face authentication before enabling an
+      integration.
+    </p>
+    <p>
+      Authentication stays on this computer, the camera opens only for an
+      explicit operation, and password sign-in remains available.
+    </p>
+  </description>
+
+  <developer id="org.authgate">
+    <name>Authgate contributors</name>
+  </developer>
+
+  <url type="homepage">https://github.com/derpx06/Authgate</url>
+  <url type="vcs-browser">https://github.com/derpx06/Authgate</url>
+  <url type="bugtracker">https://github.com/derpx06/Authgate/issues</url>
+
+  <translation type="gettext">authgate</translation>
+  <launchable type="desktop-id">org.authgate.Authgate.desktop</launchable>
+  <content_rating type="oars-1.1" />
+
+  <branding>
+    <color type="primary" scheme_preference="light">#3584e4</color>
+    <color type="primary" scheme_preference="dark">#1c71d8</color>
+  </branding>
+</component>

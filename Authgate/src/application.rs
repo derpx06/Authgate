@@ -23,7 +23,7 @@ use adw::subclass::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
 
-use crate::config::VERSION;
+use crate::config::{APP_ID, RESOURCE_BASE_PATH, VERSION};
 use crate::AuthgateWindow;
 
 mod imp {
@@ -77,11 +77,11 @@ glib::wrapper! {
 }
 
 impl AuthgateApplication {
-    pub fn new(application_id: &str, flags: &gio::ApplicationFlags) -> Self {
+    pub fn new() -> Self {
         glib::Object::builder()
-            .property("application-id", application_id)
-            .property("flags", flags)
-            .property("resource-base-path", "/authgate/derpx06/com")
+            .property("application-id", APP_ID)
+            .property("flags", gio::ApplicationFlags::empty())
+            .property("resource-base-path", RESOURCE_BASE_PATH)
             .build()
     }
 
@@ -99,7 +99,7 @@ impl AuthgateApplication {
         let window = self.active_window().unwrap();
         let about = adw::AboutDialog::builder()
             .application_name("Authgate")
-            .application_icon("authgate.derpx06.com")
+            .application_icon(APP_ID)
             .developer_name("manas")
             .version(VERSION)
             .developers(vec!["manas"])

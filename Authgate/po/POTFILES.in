@@ -1,6 +1,6 @@
 # List of source files containing translatable strings.
 # Please keep this file sorted alphabetically.
-data/authgate.derpx06.com.desktop.in
-data/authgate.derpx06.com.metainfo.xml.in
-data/authgate.derpx06.com.gschema.xml
+data/org.authgate.Authgate.desktop.in
+data/org.authgate.Authgate.metainfo.xml.in
+data/org.authgate.Authgate.gschema.xml
 src/window.ui

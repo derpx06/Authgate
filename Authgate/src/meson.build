@@ -8,37 +8,23 @@ gnome.compile_resources('authgate',
   install_dir: pkgdatadir,
 )
 
-conf = configuration_data()
-conf.set_quoted('VERSION', meson.project_version())
-conf.set_quoted('GETTEXT_PACKAGE', 'authgate')
-conf.set_quoted('LOCALEDIR', get_option('prefix') / get_option('localedir'))
-conf.set_quoted('PKGDATADIR', pkgdatadir)
-
-configure_file(
-    input: 'config.rs.in',
-    output: 'config.rs',
-    configuration: conf
-)
-
-# Copy the config.rs output to the source directory.
-run_command(
-  'cp',
-  meson.project_build_root() / 'src' / 'config.rs',
-  meson.project_source_root() / 'src' / 'config.rs',
-  check: true
-)
-
-cargo_bin  = find_program('cargo')
-cargo_opt  = [ '--manifest-path', meson.project_source_root() / 'Cargo.toml' ]
-cargo_opt += [ '--target-dir', meson.project_build_root()  / 'src' ]
-cargo_env  = [ 'CARGO_HOME=' + meson.project_build_root()  / 'cargo-home' ]
+cargo_bin = find_program('cargo')
+cargo_target_dir = meson.project_build_root() / 'src'
+cargo_env = environment()
+cargo_env.set('CARGO_HOME', meson.project_build_root() / 'cargo-home')
+cargo_env.set('AUTHGATE_LOCALEDIR', get_option('prefix') / get_option('localedir'))
+cargo_env.set('AUTHGATE_PKGDATADIR', pkgdatadir)
 
 if get_option('buildtype') == 'release'
-  cargo_opt += [ '--release' ]
+  cargo_profile_args = [ '--release' ]
   rust_target = 'release'
 else
+  cargo_profile_args = []
   rust_target = 'debug'
 endif
+
+cargo_build_helper = meson.project_source_root() / 'scripts' / 'cargo-build.sh'
+shell = find_program('sh')
 
 cargo_build = custom_target(
   'cargo-build',
@@ -48,9 +34,14 @@ cargo_build = custom_target(
   console: true,
   install: true,
   install_dir: get_option('bindir'),
+  env: cargo_env,
   command: [
-    'env', cargo_env,
-    cargo_bin, 'build',
-    cargo_opt, '&&', 'cp', 'src' / rust_target / meson.project_name(), '@OUTPUT@',
-  ]
+    shell,
+    cargo_build_helper,
+    cargo_bin,
+    meson.project_source_root() / 'Cargo.toml',
+    cargo_target_dir,
+    rust_target,
+    '@OUTPUT@',
+  ] + cargo_profile_args,
 )

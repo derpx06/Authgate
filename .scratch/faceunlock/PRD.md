@@ -89,6 +89,9 @@ Face Unlock is local and offline. It stores encrypted biometric template records
 
 ### Product and support boundary
 
+- The public product name is **Authgate**. The GTK application ID is
+  `org.authgate.Authgate`; the privileged daemon's distinct system D-Bus name
+  is `org.authgate.Authgate1`.
 - v1 targets Debian/Ubuntu, Fedora/RHEL, and Arch-based systems through native packaging. It does not promise one universal PAM file layout.
 - Certified v1 integration targets are `sudo`, GNOME/GDM login and lock screen, and KDE/SDDM login and lock screen. LightDM is supported only where a tested distro-specific profile exists; other display managers/lockers may use documented PAM profiles but are not a certification promise.
 - v1 runs on x86_64 laptops/desktops with CPU-only inference and V4L2/UVC camera support. IR/depth is a supported optional path when exposed through a supported Linux camera interface. GPU, ARM, proprietary driver, and vendor-specific acceleration support are extension tracks, not v1 requirements.

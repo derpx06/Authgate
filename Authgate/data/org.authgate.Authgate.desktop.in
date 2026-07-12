@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Authgate
+Comment=Set up local face authentication
+Exec=authgate
+Icon=org.authgate.Authgate
+Terminal=false
+Type=Application
+Categories=Settings;Security;
+Keywords=authentication;security;face;biometrics;
+StartupNotify=true
+DBusActivatable=true

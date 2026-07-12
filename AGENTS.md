@@ -55,3 +55,4 @@ Verify the scaffold with:
 - `cargo fmt --all --check`
 - `cargo test -p authgate-protocol -p authgate-camera -p authgate-vision -p authgate-vault -p authgate-test-support -p authgated -p authgate-helper -p authgatectl -p pam-authgate`
 - `cargo check -p authgate`
+- `sh Authgate/tests/validate-install-metadata.sh`

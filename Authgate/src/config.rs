@@ -1,4 +1,12 @@
-pub static VERSION: &str = "0.1.0";
-pub static GETTEXT_PACKAGE: &str = "authgate";
-pub static LOCALEDIR: &str = "/app/share/locale";
-pub static PKGDATADIR: &str = "/app/share/authgate";
+pub const APP_ID: &str = "org.authgate.Authgate";
+pub const RESOURCE_BASE_PATH: &str = "/org/authgate/Authgate";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const GETTEXT_PACKAGE: &str = "authgate";
+pub const LOCALEDIR: &str = match option_env!("AUTHGATE_LOCALEDIR") {
+    Some(value) => value,
+    None => "/usr/share/locale",
+};
+pub const PKGDATADIR: &str = match option_env!("AUTHGATE_PKGDATADIR") {
+    Some(value) => value,
+    None => "/usr/share/authgate",
+};

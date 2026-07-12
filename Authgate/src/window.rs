@@ -26,7 +26,7 @@ mod imp {
     use super::*;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/authgate/derpx06/com/window.ui")]
+    #[template(resource = "/org/authgate/Authgate/window.ui")]
     pub struct AuthgateWindow {
         // Template widgets
         #[template_child]

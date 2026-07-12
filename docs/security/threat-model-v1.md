@@ -16,7 +16,7 @@ Face Unlock is a local convenience/biometric factor with explicit assurance tier
 
 ## Trust boundaries
 
-1. **Unprivileged desktop clients → daemon.** GTK, CLI, and PAM clients receive no frame/embedding/key access. Authenticated local IPC must identify caller and reject nonlocal/inactive-seat requests.
+1. **Unprivileged desktop clients → daemon.** GTK, CLI, and PAM clients receive no frame/embedding/key access. Authenticated local IPC must identify caller and reject nonlocal/inactive-seat requests. The development Flatpak manifest grants the GTK client only the named `org.authgate.Authgate1` system-bus conversation, not network or direct camera-device access.
 2. **Daemon → camera.** The daemon alone opens the persistent selected camera identity. It enforces duration, serialization, active seat, and no auto-switch.
 3. **Daemon → vault/key material.** Plaintext embeddings never cross this boundary. TPM protects the master key when present; root-only fallback is explicitly weaker.
 4. **User/admin → Polkit helper.** Every privileged mutation is allowlisted, previewed, authorized, validated, backed up, and rolled back.
