@@ -9,3 +9,5 @@ Task 1: complete (`5d2340a..40272f4`; redacted preflight protocol and canonical 
 Task 2: complete (`40272f4..d1a9811`; candidate and saved-enrollment test protocols; spec PASS, quality APPROVED)
 
 Task 3: complete (`885837b`; shared camera-operation gate and fake-backed hardware-preflight coordinator; full verification passed)
+
+Task 4: complete (`974bb66`; production GTK identity, metadata validation, Meson build/install staging, and canonical docs; full verification passed)
