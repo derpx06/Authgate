@@ -62,15 +62,15 @@ time before this mailbox is exposed.
 - Result: RED before implementation; exited 101 because
   `complete_preflight_owned` and `take_preflight_report_owned` did not exist.
 - Command: `cargo fmt --all && cargo test -p authgated task15_tests`
-- Result: passed; 8 focused mailbox, ownership, expiry, lifecycle, and
+- Result: passed; 9 focused mailbox, ownership, expiry, lifecycle, and
   completion-versus-cancellation tests passed, 0 failed.
 - Command: `cargo test -p authgated`
-- Result: passed; 71 unit tests passed, 0 failed, and 2 documented live-host
+- Result: passed; 72 unit tests passed, 0 failed, and 2 documented live-host
   tests were explicitly ignored by the default run; all doc tests passed.
 - Command: `cargo fmt --all --check`
 - Result: passed with no formatting differences.
 - Command: `cargo test -p authgate-protocol -p authgate-camera -p authgate-vision -p authgate-vault -p authgate-test-support -p authgated -p authgate-helper -p authgatectl -p pam-authgate`
-- Result: passed; 106 unit tests passed, 0 failed, and 2 documented live-host
+- Result: passed; 107 unit tests passed, 0 failed, and 2 documented live-host
   tests were explicitly ignored by the default run; all selected doc tests
   passed.
 - Command: `cargo check -p authgate`

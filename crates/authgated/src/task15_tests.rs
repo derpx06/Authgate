@@ -210,6 +210,47 @@ fn only_active_hardware_preflights_can_publish_terminal_reports() {
     assert!(registry.finish_owned(&id, &owner, START_MS + 1));
 }
 
+fn assert_pre_completion_lifecycle_loss_publishes_no_terminal_report(
+    remove: impl FnOnce(&TransactionRegistry, &AuthorizedCaller) -> usize,
+) {
+    let registry = TransactionRegistry::default();
+    let owner = owner();
+    let registered = registry
+        .register(
+            &owner,
+            owner.uid,
+            TransactionKind::HardwarePreflight,
+            START_MS,
+            TIMEOUT_MS,
+        )
+        .unwrap();
+
+    assert_eq!(remove(&registry, &owner), 1);
+    assert!(registered.cancellation.is_canceled());
+    assert!(!registry.complete_preflight_owned(
+        &registered.handle.id,
+        &owner,
+        START_MS + 1,
+        &ready_report()
+    ));
+    assert!(registry
+        .take_preflight_report_owned(&registered.handle.id, &owner, START_MS + 1)
+        .is_none());
+}
+
+#[test]
+fn lifecycle_loss_before_completion_publishes_no_terminal_report() {
+    assert_pre_completion_lifecycle_loss_publishes_no_terminal_report(|registry, owner| {
+        registry.cancel_disconnected(&owner.unique_name)
+    });
+    assert_pre_completion_lifecycle_loss_publishes_no_terminal_report(|registry, owner| {
+        registry.cancel_session(&owner.session_id)
+    });
+    assert_pre_completion_lifecycle_loss_publishes_no_terminal_report(|registry, owner| {
+        registry.cancel_seat(&owner.seat_id)
+    });
+}
+
 #[test]
 fn lifecycle_loss_purges_completed_preflight_reports_but_completion_beats_late_cancel() {
     let owner = owner();
