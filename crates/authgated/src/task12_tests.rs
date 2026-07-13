@@ -6,6 +6,7 @@ use authgate_protocol::{
 
 use crate::caller::{authorize_self_service, ResolvedCaller, SessionClass};
 use crate::dbus::AuthgateDaemon;
+use crate::monotonic_clock::TestMonotonicClock;
 use crate::preflight::{HardwarePreflightAdapters, HardwarePreflightRequest};
 use crate::preflight_session::{BeginHardwarePreflightError, PreflightStartRequest};
 use crate::transaction::{Authorization, CameraStep};
@@ -33,11 +34,19 @@ fn preflight_start_request() -> PreflightStartRequest {
     PreflightStartRequest { target_uid: 1_000 }
 }
 
-fn daemon_with_registry() -> (AuthgateDaemon, Arc<TransactionRegistry>) {
+fn daemon_with_registry() -> (
+    AuthgateDaemon,
+    Arc<TransactionRegistry>,
+    Arc<TestMonotonicClock>,
+) {
     let registry = Arc::new(TransactionRegistry::default());
-    let daemon =
-        AuthgateDaemon::with_transaction_registry(FakeHealthProvider, Arc::clone(&registry));
-    (daemon, registry)
+    let clock = Arc::new(TestMonotonicClock::new(START_MS));
+    let daemon = AuthgateDaemon::with_transaction_registry_and_clock(
+        FakeHealthProvider,
+        Arc::clone(&registry),
+        clock.clone(),
+    );
+    (daemon, registry, clock)
 }
 
 fn ready_report() -> HardwarePreflightReport {
@@ -108,12 +117,12 @@ fn assert_canceled_report_is_redacted(report: &HardwarePreflightReport) {
 
 #[test]
 fn authorized_begin_binds_the_complete_caller_and_daemon_deadline() {
-    let (daemon, registry) = daemon_with_registry();
+    let (daemon, registry, _clock) = daemon_with_registry();
     let resolved = local_caller();
     let owner = authorize_self_service(&resolved, resolved.bus_uid).unwrap();
 
     let session = daemon
-        .begin_hardware_preflight(&resolved, preflight_start_request(), START_MS, TIMEOUT_MS)
+        .begin_hardware_preflight(&resolved, preflight_start_request(), TIMEOUT_MS)
         .unwrap();
 
     let expected_handle = TransactionHandle {
@@ -163,22 +172,17 @@ fn every_self_service_refusal_is_generic_and_reserves_nothing() {
     }
 
     for refused in cases {
-        let (daemon, registry) = daemon_with_registry();
+        let (daemon, registry, _clock) = daemon_with_registry();
         assert_eq!(
             daemon
-                .begin_hardware_preflight(
-                    &refused,
-                    preflight_start_request(),
-                    START_MS,
-                    TIMEOUT_MS,
-                )
+                .begin_hardware_preflight(&refused, preflight_start_request(), TIMEOUT_MS,)
                 .unwrap_err(),
             BeginHardwarePreflightError::Refused
         );
         assert_eq!(registry.active_count(), 0);
 
         let available = daemon
-            .begin_hardware_preflight(&valid, preflight_start_request(), START_MS, TIMEOUT_MS)
+            .begin_hardware_preflight(&valid, preflight_start_request(), TIMEOUT_MS)
             .expect("a refusal must not reserve the camera-operation gate");
         drop(available);
         assert_eq!(registry.active_count(), 0);
@@ -192,27 +196,19 @@ fn invalid_deadlines_leave_no_registry_entry_or_camera_lease() {
         (START_MS, u64::from(u32::MAX) + 1),
         (u64::MAX, 1),
     ] {
-        let (daemon, registry) = daemon_with_registry();
+        let (daemon, registry, clock) = daemon_with_registry();
+        clock.set(start_ms);
         assert_eq!(
             daemon
-                .begin_hardware_preflight(
-                    &local_caller(),
-                    preflight_start_request(),
-                    start_ms,
-                    timeout_ms,
-                )
+                .begin_hardware_preflight(&local_caller(), preflight_start_request(), timeout_ms,)
                 .unwrap_err(),
             BeginHardwarePreflightError::InvalidDeadline
         );
         assert_eq!(registry.active_count(), 0);
 
+        clock.set(START_MS);
         let available = daemon
-            .begin_hardware_preflight(
-                &local_caller(),
-                preflight_start_request(),
-                START_MS,
-                TIMEOUT_MS,
-            )
+            .begin_hardware_preflight(&local_caller(), preflight_start_request(), TIMEOUT_MS)
             .expect("an invalid deadline must not reserve the camera-operation gate");
         drop(available);
     }
@@ -220,25 +216,15 @@ fn invalid_deadlines_leave_no_registry_entry_or_camera_lease() {
 
 #[test]
 fn busy_begin_cleans_only_the_unstarted_registry_entry() {
-    let (daemon, registry) = daemon_with_registry();
+    let (daemon, registry, _clock) = daemon_with_registry();
     let first = daemon
-        .begin_hardware_preflight(
-            &local_caller(),
-            preflight_start_request(),
-            START_MS,
-            TIMEOUT_MS,
-        )
+        .begin_hardware_preflight(&local_caller(), preflight_start_request(), TIMEOUT_MS)
         .unwrap();
     let first_id = first.handle().id.clone();
 
     assert_eq!(
         daemon
-            .begin_hardware_preflight(
-                &local_caller(),
-                preflight_start_request(),
-                START_MS,
-                TIMEOUT_MS,
-            )
+            .begin_hardware_preflight(&local_caller(), preflight_start_request(), TIMEOUT_MS,)
             .unwrap_err(),
         BeginHardwarePreflightError::Busy
     );
@@ -251,14 +237,9 @@ fn busy_begin_cleans_only_the_unstarted_registry_entry() {
 
 #[test]
 fn dropping_a_bound_preflight_cancels_registry_state_and_releases_the_gate() {
-    let (daemon, registry) = daemon_with_registry();
+    let (daemon, registry, _clock) = daemon_with_registry();
     let session = daemon
-        .begin_hardware_preflight(
-            &local_caller(),
-            preflight_start_request(),
-            START_MS,
-            TIMEOUT_MS,
-        )
+        .begin_hardware_preflight(&local_caller(), preflight_start_request(), TIMEOUT_MS)
         .unwrap();
     let cancellation = session.cancellation_flag();
 
@@ -267,26 +248,16 @@ fn dropping_a_bound_preflight_cancels_registry_state_and_releases_the_gate() {
     assert!(cancellation.is_canceled());
     assert_eq!(registry.active_count(), 0);
     let replacement = daemon
-        .begin_hardware_preflight(
-            &local_caller(),
-            preflight_start_request(),
-            START_MS,
-            TIMEOUT_MS,
-        )
+        .begin_hardware_preflight(&local_caller(), preflight_start_request(), TIMEOUT_MS)
         .expect("dropping the bound preflight must release the camera gate");
     drop(replacement);
 }
 
 #[test]
 fn successful_run_finishes_without_marking_the_transaction_canceled() {
-    let (daemon, registry) = daemon_with_registry();
+    let (daemon, registry, _clock) = daemon_with_registry();
     let session = daemon
-        .begin_hardware_preflight(
-            &local_caller(),
-            preflight_start_request(),
-            START_MS,
-            TIMEOUT_MS,
-        )
+        .begin_hardware_preflight(&local_caller(), preflight_start_request(), TIMEOUT_MS)
         .unwrap();
     let cancellation = session.cancellation_flag();
     let mut adapters = CountingAdapters::default();
@@ -303,11 +274,11 @@ fn successful_run_finishes_without_marking_the_transaction_canceled() {
 
 #[test]
 fn exact_owner_cancellation_reaches_preflight_before_any_adapter_call() {
-    let (daemon, registry) = daemon_with_registry();
+    let (daemon, registry, _clock) = daemon_with_registry();
     let resolved = local_caller();
     let owner = authorize_self_service(&resolved, resolved.bus_uid).unwrap();
     let session = daemon
-        .begin_hardware_preflight(&resolved, preflight_start_request(), START_MS, TIMEOUT_MS)
+        .begin_hardware_preflight(&resolved, preflight_start_request(), TIMEOUT_MS)
         .unwrap();
     let id = session.handle().id.clone();
 
@@ -324,11 +295,11 @@ fn exact_owner_cancellation_reaches_preflight_before_any_adapter_call() {
 
 #[test]
 fn cancellation_that_wins_finalization_overrides_a_ready_report() {
-    let (daemon, registry) = daemon_with_registry();
+    let (daemon, registry, _clock) = daemon_with_registry();
     let resolved = local_caller();
     let owner = authorize_self_service(&resolved, resolved.bus_uid).unwrap();
     let session = daemon
-        .begin_hardware_preflight(&resolved, preflight_start_request(), START_MS, TIMEOUT_MS)
+        .begin_hardware_preflight(&resolved, preflight_start_request(), TIMEOUT_MS)
         .unwrap();
     let id = session.handle().id.clone();
 

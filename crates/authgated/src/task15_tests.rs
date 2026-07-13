@@ -7,6 +7,7 @@ use authgate_protocol::{
 
 use crate::caller::{authorize_self_service, AuthorizedCaller, ResolvedCaller, SessionClass};
 use crate::dbus::AuthgateDaemon;
+use crate::monotonic_clock::TestMonotonicClock;
 use crate::preflight::{HardwarePreflightAdapters, HardwarePreflightRequest};
 use crate::preflight_session::PreflightStartRequest;
 use crate::transaction::{Authorization, CameraStep};
@@ -391,15 +392,17 @@ impl HardwarePreflightAdapters for ReadyAdapters {
 #[test]
 fn bound_preflight_completion_publishes_only_the_wire_report_and_cancellation_publishes_nothing() {
     let registry = Arc::new(TransactionRegistry::default());
-    let daemon =
-        AuthgateDaemon::with_transaction_registry(FakeHealthProvider, Arc::clone(&registry));
+    let daemon = AuthgateDaemon::with_transaction_registry_and_clock(
+        FakeHealthProvider,
+        Arc::clone(&registry),
+        Arc::new(TestMonotonicClock::new(START_MS)),
+    );
     let caller = resolved_owner();
     let owner = authorize_self_service(&caller, 1_000).unwrap();
     let session = daemon
         .begin_hardware_preflight(
             &caller,
             PreflightStartRequest { target_uid: 1_000 },
-            START_MS,
             TIMEOUT_MS,
         )
         .unwrap();
@@ -417,7 +420,6 @@ fn bound_preflight_completion_publishes_only_the_wire_report_and_cancellation_pu
         .begin_hardware_preflight(
             &caller,
             PreflightStartRequest { target_uid: 1_000 },
-            START_MS,
             TIMEOUT_MS,
         )
         .unwrap();

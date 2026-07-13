@@ -47,14 +47,11 @@ registry continues to reject mismatched owners without consuming the report.
 This work does not change authentication, password fallback, PAM installation,
 or recovery behavior. No PAM service is enabled or modified.
 
-The current in-process scaffold has no production monotonic-clock source or
-periodic expiry driver. `BoundHardwarePreflight::finish` deliberately retains
-the previous behavior of supplying its stored start timestamp to the registry;
-the fake coordinator separately reports elapsed-time terminal outcomes. As a
-result, untaken terminal reports are cleaned on explicit expiry, lifecycle
-loss, or a later expiry-checking owner operation, not by a delivered background
-timer. A real public operation must supply and test a trusted current monotonic
-time before this mailbox is exposed.
+The later trusted-monotonic-clock slice supersedes the timestamp limitation in
+this record. The current daemon samples trusted process-lifetime monotonic time
+for registration, completion, abandonment, and its internal owner take. There
+is still no periodic expiry driver: untaken terminal reports are cleaned on
+explicit expiry, lifecycle loss, or a later expiry-checking owner operation.
 
 ## Verification evidence
 
@@ -94,9 +91,8 @@ public result query or completion signal.
 
 There is no public `BeginHardwarePreflight`, result query, completion signal,
 or cancellation member. No daemon service resolves a D-Bus sender at this
-delivery seam, and no private-bus authorization round trip, trusted production
-clock, periodic expiry driver, camera, model, vault, PAM, or GTK operation is
-implemented here.
+delivery seam, and no private-bus authorization round trip, periodic expiry
+driver, camera, model, vault, PAM, or GTK operation is implemented here.
 
 The next useful contract slice must choose and test an actual authorized
 D-Bus delivery shape without turning a transaction ID into a bearer credential

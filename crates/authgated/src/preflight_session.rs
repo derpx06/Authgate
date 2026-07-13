@@ -5,6 +5,7 @@ use std::sync::Arc;
 use authgate_protocol::{HardwarePreflightReport, TransactionHandle};
 
 use crate::caller::{authorize_self_service, AuthorizedCaller, ResolvedCaller};
+use crate::monotonic_clock::MonotonicClock;
 use crate::preflight::{
     HardwarePreflightAdapters, HardwarePreflightCoordinator, HardwarePreflightRequest,
     HardwarePreflightTransaction,
@@ -44,7 +45,7 @@ pub struct BoundHardwarePreflight {
     transaction: Option<HardwarePreflightTransaction>,
     #[cfg(test)]
     cancellation: CancellationFlag,
-    started_monotonic_ms: u64,
+    clock: Arc<dyn MonotonicClock>,
     finished: bool,
 }
 
@@ -80,7 +81,7 @@ impl BoundHardwarePreflight {
         let completed = self.registry.complete_preflight_owned(
             &self.handle.id,
             &self.owner,
-            self.started_monotonic_ms,
+            self.clock.now_monotonic_ms(),
             &report,
         );
         self.finished = true;
@@ -96,7 +97,7 @@ impl Drop for BoundHardwarePreflight {
     fn drop(&mut self) {
         if !self.finished {
             self.registry
-                .cancel_owned(&self.handle.id, &self.owner, self.started_monotonic_ms);
+                .cancel_owned(&self.handle.id, &self.owner, self.clock.now_monotonic_ms());
         }
     }
 }
@@ -104,9 +105,9 @@ impl Drop for BoundHardwarePreflight {
 pub(crate) fn begin_hardware_preflight(
     coordinator: &HardwarePreflightCoordinator,
     registry: Arc<TransactionRegistry>,
+    clock: Arc<dyn MonotonicClock>,
     caller: &ResolvedCaller,
     request: PreflightStartRequest,
-    started_monotonic_ms: u64,
     timeout_ms: u64,
 ) -> Result<BoundHardwarePreflight, BeginHardwarePreflightError> {
     let owner = authorize_self_service(caller, request.target_uid)
@@ -120,7 +121,7 @@ pub(crate) fn begin_hardware_preflight(
             &owner,
             request.target_uid,
             TransactionKind::HardwarePreflight,
-            started_monotonic_ms,
+            clock.now_monotonic_ms(),
             timeout_ms,
         )
         .map_err(|error| match error {
@@ -134,7 +135,7 @@ pub(crate) fn begin_hardware_preflight(
         match coordinator.start_with_cancellation(request, registered.cancellation.clone()) {
             Ok(transaction) => transaction,
             Err(_) => {
-                registry.cancel_owned(&registered.handle.id, &owner, started_monotonic_ms);
+                registry.cancel_owned(&registered.handle.id, &owner, clock.now_monotonic_ms());
                 return Err(BeginHardwarePreflightError::Busy);
             }
         };
@@ -146,7 +147,7 @@ pub(crate) fn begin_hardware_preflight(
         transaction: Some(transaction),
         #[cfg(test)]
         cancellation: registered.cancellation,
-        started_monotonic_ms,
+        clock,
         finished: false,
     })
 }

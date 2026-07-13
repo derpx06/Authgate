@@ -10,6 +10,7 @@ mod camera_operation;
 pub mod dbus;
 pub mod lifecycle;
 pub mod logind;
+pub mod monotonic_clock;
 pub mod preflight;
 pub mod preflight_session;
 pub mod service;
@@ -42,6 +43,9 @@ mod task14_tests;
 
 #[cfg(test)]
 mod task15_tests;
+
+#[cfg(test)]
+mod task16_tests;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FakeHealthProvider;

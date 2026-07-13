@@ -67,7 +67,9 @@ and discard paths must re-resolve and exactly match the bound caller. Expiry,
 caller disconnect, session loss, or seat loss removes matching active
 registrations and purges matching undelivered terminal preflight reports;
 active removal trips the same cancellation flag read by the preflight and
-verification state machines. Generic completed transactions are removed
+verification state machines. The daemon samples a process-lifetime monotonic
+clock at registration, completion, abandonment, and internal result take;
+untrusted callers cannot supply lifecycle time. Generic completed transactions are removed
 without being retroactively marked canceled. A completed hardware preflight
 instead moves under the same registry lock from its active entry to a volatile
 terminal mailbox carrying the complete binding and only the redacted
@@ -95,11 +97,11 @@ slot. Invalid deadlines, authorization refusal, and a busy slot leave no new
 registration or lease behind. This is not yet a public D-Bus method and does
 not choose a production timeout. The mailbox is crate-internal: no client can
 query it or receive a completion signal. `BoundHardwarePreflight::finish`
-currently preserves the existing scaffold behavior of passing its stored start
-timestamp to the registry; there is no production monotonic-clock source or
-periodic expiry driver yet. Consequently, an untaken mailbox is purged by an
-explicit expiry check, lifecycle loss, or a later owner operation that checks
-its expiry, not by a delivered background timer. The future
+samples the daemon-owned process-lifetime monotonic clock, as do start,
+abandonment, and internal owner take; no caller supplies a lifecycle
+timestamp. There is no periodic expiry driver yet. Consequently, an untaken
+mailbox is purged by an explicit expiry check, lifecycle loss, or a later owner
+operation that checks its expiry, not by a delivered background timer. The future
 `BeginHardwarePreflight(target_uid)` operation must resolve the real message
 sender and pass its requested target to this seam; the seam performs the exact
 self-service target check before any registry or camera-gate work.

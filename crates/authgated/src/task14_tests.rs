@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::caller::{authorize_self_service, ResolvedCaller, SessionClass};
 use crate::dbus::AuthgateDaemon;
+use crate::monotonic_clock::TestMonotonicClock;
 use crate::preflight_session::{BeginHardwarePreflightError, PreflightStartRequest};
 use crate::transaction_registry::TransactionRegistry;
 use crate::FakeHealthProvider;
@@ -25,8 +26,11 @@ fn local_caller() -> ResolvedCaller {
 
 fn daemon_with_registry() -> (AuthgateDaemon, Arc<TransactionRegistry>) {
     let registry = Arc::new(TransactionRegistry::default());
-    let daemon =
-        AuthgateDaemon::with_transaction_registry(FakeHealthProvider, Arc::clone(&registry));
+    let daemon = AuthgateDaemon::with_transaction_registry_and_clock(
+        FakeHealthProvider,
+        Arc::clone(&registry),
+        Arc::new(TestMonotonicClock::new(START_MS)),
+    );
     (daemon, registry)
 }
 
@@ -38,7 +42,7 @@ fn matching_explicit_target_is_bound_into_the_preflight_registry_entry() {
     let owner = authorize_self_service(&caller, request.target_uid).unwrap();
 
     let session = daemon
-        .begin_hardware_preflight(&caller, request, START_MS, TIMEOUT_MS)
+        .begin_hardware_preflight(&caller, request, TIMEOUT_MS)
         .unwrap();
     let binding = registry
         .binding_owned(&session.handle().id, &owner, START_MS)
@@ -58,7 +62,6 @@ fn another_explicit_target_is_refused_before_registry_or_camera_gate_use() {
             .begin_hardware_preflight(
                 &caller,
                 PreflightStartRequest { target_uid: 1_001 },
-                START_MS,
                 TIMEOUT_MS,
             )
             .unwrap_err(),
@@ -70,7 +73,6 @@ fn another_explicit_target_is_refused_before_registry_or_camera_gate_use() {
         .begin_hardware_preflight(
             &caller,
             PreflightStartRequest { target_uid: 1_000 },
-            START_MS,
             TIMEOUT_MS,
         )
         .expect("a refusal must not reserve the camera-operation gate");
@@ -119,7 +121,6 @@ fn every_non_self_service_caller_is_generically_refused_before_starting() {
                     PreflightStartRequest {
                         target_uid: caller.bus_uid,
                     },
-                    START_MS,
                     TIMEOUT_MS,
                 )
                 .unwrap_err(),
@@ -131,7 +132,6 @@ fn every_non_self_service_caller_is_generically_refused_before_starting() {
             .begin_hardware_preflight(
                 &local_caller(),
                 PreflightStartRequest { target_uid: 1_000 },
-                START_MS,
                 TIMEOUT_MS,
             )
             .expect("a refusal must not reserve the camera-operation gate");

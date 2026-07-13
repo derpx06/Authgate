@@ -1,10 +1,12 @@
 use authgate_protocol::{
-    HardwarePreflightReport, PreflightOutcome, SystemStatus, VerifyOutcome, VerifyRequest,
+    dbus::PreflightReport, HardwarePreflightReport, PreflightOutcome, SystemStatus, VerifyOutcome,
+    VerifyRequest,
 };
 use std::sync::Arc;
 
-use crate::caller::ResolvedCaller;
+use crate::caller::{authorize_self_service, ResolvedCaller};
 use crate::camera_operation::CameraOperationGate;
+use crate::monotonic_clock::{MonotonicClock, ProcessMonotonicClock};
 use crate::preflight::{
     terminal_report, HardwarePreflightAdapters, HardwarePreflightCoordinator,
     HardwarePreflightRequest,
@@ -27,6 +29,7 @@ pub struct AuthgateDaemon {
     verify_coordinator: VerifyCoordinator,
     preflight_coordinator: HardwarePreflightCoordinator,
     transaction_registry: Arc<TransactionRegistry>,
+    clock: Arc<dyn MonotonicClock>,
 }
 
 impl AuthgateDaemon {
@@ -38,12 +41,25 @@ impl AuthgateDaemon {
         health: FakeHealthProvider,
         transaction_registry: Arc<TransactionRegistry>,
     ) -> Self {
+        Self::with_transaction_registry_and_clock(
+            health,
+            transaction_registry,
+            Arc::new(ProcessMonotonicClock::default()),
+        )
+    }
+
+    pub(crate) fn with_transaction_registry_and_clock(
+        health: FakeHealthProvider,
+        transaction_registry: Arc<TransactionRegistry>,
+        clock: Arc<dyn MonotonicClock>,
+    ) -> Self {
         let camera_gate = CameraOperationGate::default();
         Self {
             health,
             verify_coordinator: VerifyCoordinator::with_camera_gate(camera_gate.clone()),
             preflight_coordinator: HardwarePreflightCoordinator::with_camera_gate(camera_gate),
             transaction_registry,
+            clock,
         }
     }
 
@@ -81,16 +97,31 @@ impl AuthgateDaemon {
         &self,
         caller: &ResolvedCaller,
         request: PreflightStartRequest,
-        started_monotonic_ms: u64,
         timeout_ms: u64,
     ) -> Result<BoundHardwarePreflight, BeginHardwarePreflightError> {
         begin_hardware_preflight(
             &self.preflight_coordinator,
             Arc::clone(&self.transaction_registry),
+            Arc::clone(&self.clock),
             caller,
             request,
-            started_monotonic_ms,
             timeout_ms,
+        )
+    }
+
+    /// Takes one redacted preflight result for its original, still-authorized
+    /// local owner. This is intentionally not a D-Bus operation yet.
+    #[allow(dead_code)] // Reserved for the next private-bus delivery slice.
+    pub(crate) fn take_hardware_preflight_report(
+        &self,
+        caller: &ResolvedCaller,
+        transaction_id: &str,
+    ) -> Option<PreflightReport> {
+        let owner = authorize_self_service(caller, caller.bus_uid).ok()?;
+        self.transaction_registry.take_preflight_report_owned(
+            transaction_id,
+            &owner,
+            self.clock.now_monotonic_ms(),
         )
     }
 
