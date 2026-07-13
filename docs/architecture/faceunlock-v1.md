@@ -63,6 +63,19 @@ cannot continue with stale ownership coverage. Session `Active` transitions
 still require revalidation at the future camera-operation boundary; no
 camera-owning method is exported yet.
 
+The current in-process hardware-preflight start seam composes those checks in
+one lifecycle: it authorizes a resolved self-service caller, registers the
+complete caller/seat binding with a daemon-supplied monotonic budget, and only
+then reserves the shared camera-operation slot. The returned bound object owns
+both the coordinator transaction and its registry entry. Normal completion
+removes the entry without cancellation; abandonment cancels the shared token
+before releasing the slot. Invalid deadlines, authorization refusal, and a
+busy slot leave no new registration or lease behind. This is not yet a public
+D-Bus method and does not choose a production timeout. The future
+`BeginHardwarePreflight(target_uid)` operation must resolve the real message
+sender and authorize the requested UID as exact self-service before calling
+this seam.
+
 ### Camera manager
 
 The manager resolves an enrolled persistent identity, preferring stable V4L2 identifiers and validating hardware metadata. It never treats `/dev/videoN` as identity. It opens one selected camera only during a daemon-owned transaction and serializes access. A missing, mismatched, unhealthy, or busy selected camera becomes an unavailable result; it never falls back to another webcam.

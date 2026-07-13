@@ -3,10 +3,14 @@ use authgate_protocol::{
 };
 use std::sync::Arc;
 
+use crate::caller::ResolvedCaller;
 use crate::camera_operation::CameraOperationGate;
 use crate::preflight::{
     terminal_report, HardwarePreflightAdapters, HardwarePreflightCoordinator,
     HardwarePreflightRequest,
+};
+use crate::preflight_session::{
+    begin_hardware_preflight, BeginHardwarePreflightError, BoundHardwarePreflight,
 };
 use crate::transaction::{VerificationAdapters, VerifyCoordinator};
 use crate::transaction_registry::TransactionRegistry;
@@ -70,6 +74,21 @@ impl AuthgateDaemon {
             Ok(transaction) => transaction.run(adapters),
             Err(_) => terminal_report(PreflightOutcome::NotReady),
         }
+    }
+
+    pub fn begin_hardware_preflight(
+        &self,
+        caller: &ResolvedCaller,
+        started_monotonic_ms: u64,
+        timeout_ms: u64,
+    ) -> Result<BoundHardwarePreflight, BeginHardwarePreflightError> {
+        begin_hardware_preflight(
+            &self.preflight_coordinator,
+            Arc::clone(&self.transaction_registry),
+            caller,
+            started_monotonic_ms,
+            timeout_ms,
+        )
     }
 
     pub fn cancel(&self, _transaction_id: u64) -> bool {

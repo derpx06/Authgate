@@ -38,7 +38,7 @@ Face Unlock is a local convenience/biometric factor with explicit assurance tier
 | PAM configuration locks user out | Per-service opt-in; preflight; preview; backups; syntax/non-destructive validation; automatic rollback; `doctor`, `disable`, `restore-backup`, `repair`. |
 | Malicious package/model | Native signed package managers or verified signed local bundles only; manifest/runtime/model compatibility validation. |
 | Logs become biometric leak or oracle | Structured redacted logs; never log frames, embeddings, keys, raw scores, or detailed denial reasons available to untrusted clients. |
-| Race between requests | Daemon serializes camera and verification work; transaction IDs and cancellation ownership prevent request/result confusion. |
+| Race between requests | Daemon serializes camera and verification work; transaction IDs and cancellation ownership prevent request/result confusion. The in-process preflight start seam authorizes and registers before reserving the shared slot, removes a failed busy registration, and makes abandonment cancel registry state before the slot is released. |
 
 ## Explicit non-goals and residual risks
 
