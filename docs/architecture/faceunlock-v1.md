@@ -32,6 +32,16 @@ transport internals or alter password authentication.
 
 Runs as the privileged system service over system D-Bus, as selected by ADR-001. Protocol version 1 currently exposes only the read-only `GetProtocolVersion` and redacted `GetStatus` methods. Later camera-owning methods must bind callers to local process identity, requested Linux account, active seat, PAM service, and transaction expiry before they are exported. Long operations are cancellable transactions, not an indefinitely blocking global call.
 
+`authgate-protocol` also contains an unexported, typed D-Bus projection for a
+completed hardware-preflight report. It converts the mixed-shape domain
+`CheckResult` into a uniform redacted check state plus an optional safe reason,
+and preserves every named check and the terminal outcome. This is serialization
+vocabulary only: it adds no proxy member, daemon method, signal, policy grant,
+or protocol-version change. The projection carries neither biometric material
+nor raw scores, and its transaction handle remains an identifier rather than a
+bearer credential; any later result/finish/cancel path must still perform the
+exact-owner registry check.
+
 `Verify` is the highest-value seam. Its observable outcomes must distinguish successful verification from rejected face/liveness, unavailable hardware, expired request, canceled request, and unavailable/not-enrolled configuration. PAM must map every non-success to continuation of normal password authentication.
 
 Self-service setup operations require one resolved caller record whose D-Bus

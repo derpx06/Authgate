@@ -24,9 +24,11 @@ completing a transaction releases the gate through an RAII permit.
 behavior to daemon callers. Busy startup is mapped to a closed `NotReady`
 report whose individual checks are all `Unavailable`.
 
-This is an in-process Rust interface, not a live system-bus method. It adds no
-D-Bus wire schema, camera implementation, model runtime, enrollment record,
-vault mutation, or system configuration.
+This is an in-process Rust interface, not a live system-bus method. A later
+protocol-only slice adds a typed redacted D-Bus projection, but no callable
+preflight member or signal. This coordinator still adds no camera
+implementation, model runtime, enrollment record, vault mutation, or system
+configuration.
 
 ## Security and recovery behavior
 

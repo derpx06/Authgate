@@ -18,8 +18,10 @@ required redaction vocabulary.
 ## Interfaces and persistent data
 
 The Rust types in `crates/authgate-protocol/src/lib.rs` are the public schema for
-this slice. No D-Bus wire representation or `zvariant::Type` contract is defined
-yet, and the existing `VerifyRequest` is unchanged.
+this slice. A later protocol-only slice defines an unexported, typed and
+redacted D-Bus projection for preflight checks, reports, and transaction
+handles; no callable preflight method or signal is defined, and the existing
+`VerifyRequest` is unchanged.
 
 This slice creates no persistent data and adds no vault schema, file, or system
 configuration. `serde_json` is test-only.
@@ -57,6 +59,6 @@ test before atomic commit, and post-commit live test before service enablement.
 ## Known limitations / next gate
 
 No live camera, model, D-Bus method, enrollment, helper, CLI, or PAM behavior is
-delivered here. The next gate is a separately reviewed slice that defines the
-live D-Bus wire contract and fake-backed preflight coordination before any real
-camera or model adapter is connected.
+delivered here. The next gate is a separately reviewed callable D-Bus contract
+that binds the existing typed projection to authorization, lifecycle, and
+completion semantics before any real camera or model adapter is connected.

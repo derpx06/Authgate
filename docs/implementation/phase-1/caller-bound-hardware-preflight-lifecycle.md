@@ -86,10 +86,11 @@ long-operation wire contracts and numeric budgets.
 ## Known limitations / next gate
 
 This slice deliberately does not export `BeginHardwarePreflight`,
-`CancelTransaction`, a result query, or a completion signal. There is no
-production timeout default, trusted production clock/expiry driver, D-Bus wire
-form for preflight reports, or private-bus authorization round trip for a
-camera-owning method.
+`CancelTransaction`, a result query, or a completion signal. A later
+protocol-only slice adds a typed, redacted preflight-report projection, but
+there is still no public preflight wire operation, production timeout default,
+trusted production clock/expiry driver, or private-bus authorization round trip
+for a camera-owning method.
 
 Adapters remain synchronous fakes. The coordinator checks cancellation and
 elapsed time between calls but cannot preempt a blocking driver/model call.

@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use zvariant::Type;
 
 pub mod dbus {
-    use super::SystemStatus;
+    use super::{CheckResult, HardwarePreflightReport, PreflightOutcome, SafeReason, SystemStatus};
+    use serde::{Deserialize, Serialize};
+    use zvariant::Type;
 
     pub const PROTOCOL_VERSION: u32 = 1;
 
@@ -22,6 +24,94 @@ pub mod dbus {
     pub trait Authgate {
         fn get_protocol_version(&self) -> zbus::Result<u32>;
         fn get_status(&self) -> zbus::Result<SystemStatus>;
+    }
+
+    /// D-Bus-safe state for one hardware-preflight check.
+    ///
+    /// This intentionally has a uniform shape rather than serializing the
+    /// mixed-shape domain `CheckResult` enum directly. It is wire vocabulary
+    /// only: no preflight method or completion signal is exported yet.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+    #[serde(rename_all = "kebab-case")]
+    #[zvariant(signature = "s")]
+    pub enum PreflightCheckState {
+        Pass,
+        Fail,
+        Unavailable,
+        NotConfigured,
+        NotRequired,
+    }
+
+    /// Redacted D-Bus-safe value for one hardware-preflight check.
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+    pub struct PreflightCheck {
+        pub state: PreflightCheckState,
+        pub reason: Option<SafeReason>,
+    }
+
+    impl From<CheckResult> for PreflightCheck {
+        fn from(check: CheckResult) -> Self {
+            match check {
+                CheckResult::Pass => Self {
+                    state: PreflightCheckState::Pass,
+                    reason: None,
+                },
+                CheckResult::Fail { reason } => Self {
+                    state: PreflightCheckState::Fail,
+                    reason: Some(reason),
+                },
+                CheckResult::Unavailable => Self {
+                    state: PreflightCheckState::Unavailable,
+                    reason: None,
+                },
+                CheckResult::NotConfigured => Self {
+                    state: PreflightCheckState::NotConfigured,
+                    reason: None,
+                },
+                CheckResult::NotRequired => Self {
+                    state: PreflightCheckState::NotRequired,
+                    reason: None,
+                },
+            }
+        }
+    }
+
+    /// Redacted D-Bus-safe projection of a completed hardware preflight.
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+    pub struct PreflightReport {
+        pub rgb_camera: PreflightCheck,
+        pub ir_camera: PreflightCheck,
+        pub model_pack: PreflightCheck,
+        pub detector: PreflightCheck,
+        pub exactly_one_face: PreflightCheck,
+        pub framing: PreflightCheck,
+        pub lighting: PreflightCheck,
+        pub sharpness: PreflightCheck,
+        pub face_size: PreflightCheck,
+        pub passive_liveness: PreflightCheck,
+        pub recognition_pipeline: PreflightCheck,
+        pub challenge_tracking: PreflightCheck,
+        pub overall: PreflightOutcome,
+    }
+
+    impl From<&HardwarePreflightReport> for PreflightReport {
+        fn from(report: &HardwarePreflightReport) -> Self {
+            Self {
+                rgb_camera: report.rgb_camera.into(),
+                ir_camera: report.ir_camera.into(),
+                model_pack: report.model_pack.into(),
+                detector: report.detector.into(),
+                exactly_one_face: report.exactly_one_face.into(),
+                framing: report.framing.into(),
+                lighting: report.lighting.into(),
+                sharpness: report.sharpness.into(),
+                face_size: report.face_size.into(),
+                passive_liveness: report.passive_liveness.into(),
+                recognition_pipeline: report.recognition_pipeline.into(),
+                challenge_tracking: report.challenge_tracking.into(),
+                overall: report.overall,
+            }
+        }
     }
 }
 
@@ -50,8 +140,9 @@ impl Default for SecurityMode {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "kebab-case")]
+#[zvariant(signature = "s")]
 pub enum SafeReason {
     NoFaceDetected,
     MultipleFacesDetected,
@@ -74,8 +165,9 @@ pub enum CheckResult {
     NotRequired,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "kebab-case")]
+#[zvariant(signature = "s")]
 pub enum PreflightOutcome {
     Ready,
     NotReady,
@@ -153,7 +245,7 @@ pub struct SavedEnrollmentTestReport {
     pub overall: VerifyOutcome,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct TransactionHandle {
     pub id: String,
     pub owner_uid: u32,
@@ -313,6 +405,9 @@ pub enum RepairStatus {
     Repaired,
     Refused,
 }
+
+#[cfg(test)]
+mod task13_tests;
 
 #[cfg(test)]
 mod tests {
