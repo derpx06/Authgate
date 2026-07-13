@@ -29,3 +29,5 @@ Task 11: complete (`ec1940e`; hardened systemd/D-Bus daemon package inputs, memb
 Task 12: complete (`08ebf90`; caller-bound hardware-preflight lifecycle with fail-closed start cleanup, cancellation propagation, canonical docs, full verification, and a review-fixed completion race)
 
 Task 13: complete (`e89d837`, `5793139`; typed, validated redacted D-Bus preflight value projection with zvariant round trips, unchanged installed D-Bus surface, canonical docs, review fixes, and full verification)
+
+Task 14: complete (`3c4ec8d`; explicit target UID authorization at the in-process preflight start seam, exact registry binding, generic refusal before lease/registration, canonical docs, and full verification)
