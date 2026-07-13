@@ -31,3 +31,8 @@ Task 12: complete (`08ebf90`; caller-bound hardware-preflight lifecycle with fai
 Task 13: complete (`e89d837`, `5793139`; typed, validated redacted D-Bus preflight value projection with zvariant round trips, unchanged installed D-Bus surface, canonical docs, review fixes, and full verification)
 
 Task 14: complete (`3c4ec8d`; explicit target UID authorization at the in-process preflight start seam, exact registry binding, generic refusal before lease/registration, canonical docs, and full verification)
+
+Task 15: complete (`378b7cd`, `413ce7a`; owner-bound one-shot redacted
+preflight result mailbox, atomic completion/cancellation arbitration, lifecycle
+purging, canonical docs, full verification, and review-driven pre-completion
+lifecycle regression coverage)
