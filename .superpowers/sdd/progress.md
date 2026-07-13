@@ -27,3 +27,5 @@ Task 10: complete (`d95192a`; fail-stop D-Bus caller and logind session/seat lif
 Task 11: complete (`ec1940e`; hardened systemd/D-Bus daemon package inputs, member-scoped read-only policy, and PAM-inert manifest; full verification passed)
 
 Task 12: complete (`08ebf90`; caller-bound hardware-preflight lifecycle with fail-closed start cleanup, cancellation propagation, canonical docs, full verification, and a review-fixed completion race)
+
+Task 13: complete (`e89d837`, `5793139`; typed, validated redacted D-Bus preflight value projection with zvariant round trips, unchanged installed D-Bus surface, canonical docs, review fixes, and full verification)
