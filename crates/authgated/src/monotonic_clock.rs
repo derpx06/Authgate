@@ -13,12 +13,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 ///
 /// This deliberately has no wall-clock representation and is injected only
 /// inside the daemon so lifecycle code and tests share one time authority.
-pub trait MonotonicClock: Debug + Send + Sync {
+pub(crate) trait MonotonicClock: Debug + Send + Sync {
     fn now_monotonic_ms(&self) -> u64;
 }
 
 #[derive(Debug)]
-pub struct ProcessMonotonicClock {
+pub(crate) struct ProcessMonotonicClock {
     origin: Instant,
 }
 

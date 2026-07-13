@@ -10,7 +10,7 @@ mod camera_operation;
 pub mod dbus;
 pub mod lifecycle;
 pub mod logind;
-pub mod monotonic_clock;
+pub(crate) mod monotonic_clock;
 pub mod preflight;
 pub mod preflight_session;
 pub mod service;
