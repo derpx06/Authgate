@@ -74,8 +74,8 @@ target is derived implicitly from the caller.
 
 ## Known limitations / next gate
 
-There is still no callable `BeginHardwarePreflight`, result mailbox/query,
+There is still no callable `BeginHardwarePreflight`, public result query,
 completion signal, cancellation member, production timeout policy, or
-private-bus authorization round trip. The next useful daemon-contract slice is
-an owner-bound terminal-result delivery seam that atomically resolves
-completion versus cancellation before a public D-Bus method is considered.
+private-bus authorization round trip. A later internal mailbox slice now
+atomically resolves completion versus cancellation with a redacted one-shot
+report, but a public D-Bus delivery contract remains unimplemented.

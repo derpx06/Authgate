@@ -77,9 +77,12 @@ impl BoundHardwarePreflight {
     /// wins over a just-computed report and fails closed to the redacted
     /// canceled outcome.
     pub(crate) fn finish(mut self, report: HardwarePreflightReport) -> HardwarePreflightReport {
-        let completed =
-            self.registry
-                .finish_owned(&self.handle.id, &self.owner, self.started_monotonic_ms);
+        let completed = self.registry.complete_preflight_owned(
+            &self.handle.id,
+            &self.owner,
+            self.started_monotonic_ms,
+            &report,
+        );
         self.finished = true;
         if completed {
             report

@@ -35,12 +35,13 @@ Runs as the privileged system service over system D-Bus, as selected by ADR-001.
 `authgate-protocol` also contains an unexported, typed D-Bus projection for a
 completed hardware-preflight report. It converts the mixed-shape domain
 `CheckResult` into a uniform redacted check state plus an optional safe reason,
-and preserves every named check and the terminal outcome. This is serialization
-vocabulary only: it adds no proxy member, daemon method, signal, policy grant,
-or protocol-version change. The projection carries neither biometric material
-nor raw scores, and its transaction handle remains an identifier rather than a
-bearer credential; any later result/finish/cancel path must still perform the
-exact-owner registry check.
+and preserves every named check and the terminal outcome. The crate-internal
+preflight mailbox retains only this projection, never the domain report. It
+adds no proxy member, daemon method, signal, policy grant, or protocol-version
+change. The projection carries neither biometric material nor raw scores, and
+its transaction handle remains an identifier rather than a bearer credential;
+any later result/finish/cancel path must still perform the exact-owner registry
+check.
 
 `Verify` is the highest-value seam. Its observable outcomes must distinguish successful verification from rejected face/liveness, unavailable hardware, expired request, canceled request, and unavailable/not-enrolled configuration. PAM must map every non-success to continuation of normal password authentication.
 
@@ -63,10 +64,16 @@ the caller's D-Bus unique name, UID, PID, logind session ID, physical seat,
 target UID, operation kind, and monotonic expiry. Transaction IDs are
 identifiers rather than bearer credentials: observe, cancel, finish, commit,
 and discard paths must re-resolve and exactly match the bound caller. Expiry,
-caller disconnect, session loss, or seat loss removes matching registrations
-and trips the same cancellation flag read by the preflight and verification
-state machines. A completed transaction is removed without being retroactively
-marked canceled. The daemon executable subscribes to D-Bus
+caller disconnect, session loss, or seat loss removes matching active
+registrations and purges matching undelivered terminal preflight reports;
+active removal trips the same cancellation flag read by the preflight and
+verification state machines. Generic completed transactions are removed
+without being retroactively marked canceled. A completed hardware preflight
+instead moves under the same registry lock from its active entry to a volatile
+terminal mailbox carrying the complete binding and only the redacted
+`PreflightReport`. Its exact owner may consume that report once. A late
+explicit cancellation acts only on active entries, so it cannot erase a report
+whose completion already won. The daemon executable subscribes to D-Bus
 `NameOwnerChanged` and logind `SessionRemoved` and `SeatRemoved` for the life
 of the process. A subscription or decoding failure terminates the daemon so it
 cannot continue with stale ownership coverage. Session `Active` transitions
@@ -79,13 +86,20 @@ target against a resolved self-service caller, registers the complete
 caller/seat/target binding with a daemon-supplied monotonic budget, and only
 then reserves the shared camera-operation slot. The returned bound object owns
 both the coordinator transaction and its registry entry. Normal completion
-removes the entry without cancellation only if it still owns that entry; if
-cancellation, expiry, caller loss, session loss, or seat loss removes the
-entry first, that loss wins and the operation returns the redacted canceled
-outcome. Abandonment cancels the shared token before releasing the slot.
-Invalid deadlines, authorization refusal, and a busy slot leave no new
+atomically moves that entry into the redacted, one-shot mailbox only if it
+still owns the active entry; if cancellation, expiry, caller loss, session
+loss, or seat loss removes the entry first, that loss wins and the operation
+returns the redacted canceled outcome. Lifecycle loss also purges a completed
+but untaken report. Abandonment cancels the shared token before releasing the
+slot. Invalid deadlines, authorization refusal, and a busy slot leave no new
 registration or lease behind. This is not yet a public D-Bus method and does
-not choose a production timeout. The future
+not choose a production timeout. The mailbox is crate-internal: no client can
+query it or receive a completion signal. `BoundHardwarePreflight::finish`
+currently preserves the existing scaffold behavior of passing its stored start
+timestamp to the registry; there is no production monotonic-clock source or
+periodic expiry driver yet. Consequently, an untaken mailbox is purged by an
+explicit expiry check, lifecycle loss, or a later owner operation that checks
+its expiry, not by a delivered background timer. The future
 `BeginHardwarePreflight(target_uid)` operation must resolve the real message
 sender and pass its requested target to this seam; the seam performs the exact
 self-service target check before any registry or camera-gate work.

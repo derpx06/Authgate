@@ -86,7 +86,9 @@ preflight operation exists.
 ## Known limitations / next gate
 
 There is no public `BeginHardwarePreflight`, owner-bound result query,
-completion signal, or cancellation member. A future callable operation must
-bind its real D-Bus caller, apply an evidence-backed timeout/expiry policy,
-enforce exact-owner lifecycle checks, and prove private-bus authorization and
-cancellation behavior before it can open a camera.
+completion signal, or cancellation member. A later internal mailbox slice now
+uses this projection for a one-shot exact-owner result handoff, but it adds no
+callable surface. A future callable operation must bind its real D-Bus caller,
+apply an evidence-backed timeout/expiry policy, enforce exact-owner lifecycle
+checks, and prove private-bus authorization and cancellation behavior before
+it can open a camera.

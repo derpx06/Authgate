@@ -87,9 +87,10 @@ long-operation wire contracts and numeric budgets.
 ## Known limitations / next gate
 
 This slice deliberately does not export `BeginHardwarePreflight`,
-`CancelTransaction`, a result query, or a completion signal. A later
-protocol-only slice adds a typed, redacted preflight-report projection, but
-there is still no public preflight wire operation, production timeout default,
+`CancelTransaction`, a public result query, or a completion signal. The later
+internal mailbox slice stores only the typed, redacted preflight-report
+projection and resolves completion versus cancellation atomically, but there
+is still no public preflight wire operation, production timeout default,
 trusted production clock/expiry driver, or private-bus authorization round trip
 for a camera-owning method.
 

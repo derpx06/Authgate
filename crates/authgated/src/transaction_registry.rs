@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use authgate_protocol::TransactionHandle;
+use authgate_protocol::{dbus::PreflightReport, HardwarePreflightReport, TransactionHandle};
 
 use crate::caller::AuthorizedCaller;
 
@@ -70,9 +70,22 @@ struct Entry {
     cancellation: CancellationFlag,
 }
 
+/// A completed preflight report waiting for its exact owner to consume it.
+///
+/// This deliberately retains the D-Bus-safe projection only. Domain reports
+/// may carry implementation-only detail in later work, so they must never be
+/// retained by this registry after completion.
+#[derive(Debug, Clone)]
+struct CompletedPreflightEntry {
+    binding: TransactionBinding,
+    #[allow(dead_code)] // Read by the future owner-bound D-Bus delivery seam.
+    report: PreflightReport,
+}
+
 #[derive(Debug, Default)]
 struct RegistryState {
     entries: BTreeMap<String, Entry>,
+    completed_preflights: BTreeMap<String, CompletedPreflightEntry>,
 }
 
 /// Owns the lifecycle and caller binding of daemon transactions.
@@ -165,20 +178,94 @@ impl TransactionRegistry {
         self.remove_owned(transaction_id, caller, now_monotonic_ms, false)
     }
 
+    /// Atomically completes an owned hardware preflight and saves its
+    /// redacted result for a single later owner-bound read.
+    ///
+    /// Completion loses if cancellation, expiry, a caller mismatch, or a
+    /// non-preflight transaction has already won. The active entry and the
+    /// terminal mailbox live behind one lock so a ready result cannot be
+    /// published after a lifecycle cancellation removes its transaction.
+    pub(crate) fn complete_preflight_owned(
+        &self,
+        transaction_id: &str,
+        caller: &AuthorizedCaller,
+        now_monotonic_ms: u64,
+        report: &HardwarePreflightReport,
+    ) -> bool {
+        let wire_report = PreflightReport::from(report);
+        let mut state = self.lock_state();
+        Self::remove_if_expired(&mut state, transaction_id, now_monotonic_ms);
+
+        let can_complete = state.entries.get(transaction_id).is_some_and(|entry| {
+            entry.binding.belongs_to(caller)
+                && entry.binding.kind == TransactionKind::HardwarePreflight
+                && !state.completed_preflights.contains_key(transaction_id)
+        });
+        if !can_complete {
+            return false;
+        }
+
+        let entry = state
+            .entries
+            .remove(transaction_id)
+            .expect("the checked active preflight entry must remain present while locked");
+        state.completed_preflights.insert(
+            transaction_id.to_string(),
+            CompletedPreflightEntry {
+                binding: entry.binding,
+                report: wire_report,
+            },
+        );
+        true
+    }
+
+    /// Consumes a completed preflight's redacted report for its exact owner.
+    ///
+    /// Terminal reports are not bearer values: the unique bus name, UID, PID,
+    /// logind session, and seat must all still match. A successful read removes
+    /// the report, preventing replay through this in-process seam.
+    #[allow(dead_code)] // No production D-Bus result endpoint exists yet.
+    pub(crate) fn take_preflight_report_owned(
+        &self,
+        transaction_id: &str,
+        caller: &AuthorizedCaller,
+        now_monotonic_ms: u64,
+    ) -> Option<PreflightReport> {
+        let mut state = self.lock_state();
+        Self::remove_if_expired(&mut state, transaction_id, now_monotonic_ms);
+
+        let belongs_to_caller =
+            state
+                .completed_preflights
+                .get(transaction_id)
+                .is_some_and(|entry| {
+                    entry.binding.belongs_to(caller)
+                        && entry.binding.kind == TransactionKind::HardwarePreflight
+                });
+        if !belongs_to_caller {
+            return None;
+        }
+
+        state
+            .completed_preflights
+            .remove(transaction_id)
+            .map(|entry| entry.report)
+    }
+
     pub fn expire(&self, now_monotonic_ms: u64) -> usize {
-        self.cancel_where(|entry| entry.binding.expires_monotonic_ms <= now_monotonic_ms)
+        self.cancel_where(|binding| binding.expires_monotonic_ms <= now_monotonic_ms)
     }
 
     pub fn cancel_disconnected(&self, unique_name: &str) -> usize {
-        self.cancel_where(|entry| entry.binding.unique_name == unique_name)
+        self.cancel_where(|binding| binding.unique_name == unique_name)
     }
 
     pub fn cancel_session(&self, session_id: &str) -> usize {
-        self.cancel_where(|entry| entry.binding.session_id == session_id)
+        self.cancel_where(|binding| binding.session_id == session_id)
     }
 
     pub fn cancel_seat(&self, seat_id: &str) -> usize {
-        self.cancel_where(|entry| entry.binding.seat_id == seat_id)
+        self.cancel_where(|binding| binding.seat_id == seat_id)
     }
 
     pub fn active_count(&self) -> usize {
@@ -213,38 +300,59 @@ impl TransactionRegistry {
     }
 
     fn remove_if_expired(state: &mut RegistryState, transaction_id: &str, now_monotonic_ms: u64) {
-        let expired = state
+        let active_expired = state
             .entries
             .get(transaction_id)
             .is_some_and(|entry| entry.binding.expires_monotonic_ms <= now_monotonic_ms);
-        if expired {
+        if active_expired {
             if let Some(entry) = state.entries.remove(transaction_id) {
                 entry.cancellation.cancel();
             }
         }
+
+        let completed_expired = state
+            .completed_preflights
+            .get(transaction_id)
+            .is_some_and(|entry| entry.binding.expires_monotonic_ms <= now_monotonic_ms);
+        if completed_expired {
+            state.completed_preflights.remove(transaction_id);
+        }
     }
 
-    fn cancel_where(&self, predicate: impl Fn(&Entry) -> bool) -> usize {
+    fn cancel_where(&self, predicate: impl Fn(&TransactionBinding) -> bool) -> usize {
         let mut state = self.lock_state();
-        let matching: Vec<String> = state
+        let matching_active: Vec<String> = state
             .entries
             .iter()
-            .filter(|(_, entry)| predicate(entry))
+            .filter(|(_, entry)| predicate(&entry.binding))
             .map(|(id, _)| id.clone())
             .collect();
-        for id in &matching {
+        let matching_completed: Vec<String> = state
+            .completed_preflights
+            .iter()
+            .filter(|(_, entry)| predicate(&entry.binding))
+            .map(|(id, _)| id.clone())
+            .collect();
+
+        for id in &matching_active {
             if let Some(entry) = state.entries.remove(id) {
                 entry.cancellation.cancel();
             }
         }
-        matching.len()
+        for id in &matching_completed {
+            state.completed_preflights.remove(id);
+        }
+
+        matching_active.len() + matching_completed.len()
     }
 
     fn next_handle_id(&self, state: &RegistryState) -> String {
         loop {
             let value = self.next_id.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
             let candidate = format!("tx-{value:016x}");
-            if !state.entries.contains_key(&candidate) {
+            if !state.entries.contains_key(&candidate)
+                && !state.completed_preflights.contains_key(&candidate)
+            {
                 return candidate;
             }
         }
