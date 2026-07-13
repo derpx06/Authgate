@@ -34,6 +34,86 @@ fn ready_domain_report() -> HardwarePreflightReport {
     }
 }
 
+#[derive(Debug, Serialize, Type)]
+struct UncheckedPreflightCheck {
+    state: PreflightCheckState,
+    reason: Option<SafeReason>,
+}
+
+fn assert_wire_check(
+    check: &PreflightCheck,
+    expected_state: PreflightCheckState,
+    expected_reason: Option<SafeReason>,
+) {
+    assert_eq!(check.state(), expected_state);
+    assert_eq!(check.reason(), expected_reason);
+}
+
+fn report_with_distinguishable_checks() -> HardwarePreflightReport {
+    HardwarePreflightReport {
+        rgb_camera: CheckResult::Fail {
+            reason: SafeReason::NoFaceDetected,
+        },
+        ir_camera: CheckResult::Fail {
+            reason: SafeReason::MultipleFacesDetected,
+        },
+        model_pack: CheckResult::Fail {
+            reason: SafeReason::MoveCloser,
+        },
+        detector: CheckResult::Fail {
+            reason: SafeReason::MoveBack,
+        },
+        exactly_one_face: CheckResult::Fail {
+            reason: SafeReason::ImproveLighting,
+        },
+        framing: CheckResult::Fail {
+            reason: SafeReason::HoldStill,
+        },
+        lighting: CheckResult::Fail {
+            reason: SafeReason::IrCameraUnavailable,
+        },
+        sharpness: CheckResult::Fail {
+            reason: SafeReason::LivenessCheckFailed,
+        },
+        face_size: CheckResult::Pass,
+        passive_liveness: CheckResult::Unavailable,
+        recognition_pipeline: CheckResult::NotConfigured,
+        challenge_tracking: CheckResult::NotRequired,
+        overall: PreflightOutcome::NotReady,
+    }
+}
+
+#[test]
+fn invalid_state_reason_pairs_are_rejected_from_json_and_dbus() {
+    for unchecked in [
+        UncheckedPreflightCheck {
+            state: PreflightCheckState::Pass,
+            reason: Some(SafeReason::MoveCloser),
+        },
+        UncheckedPreflightCheck {
+            state: PreflightCheckState::Unavailable,
+            reason: Some(SafeReason::RecognitionObservationUnavailable),
+        },
+        UncheckedPreflightCheck {
+            state: PreflightCheckState::Fail,
+            reason: None,
+        },
+    ] {
+        let json = serde_json::to_string(&unchecked).expect("unchecked test value serializes");
+        assert!(
+            serde_json::from_str::<PreflightCheck>(&json).is_err(),
+            "invalid JSON check must be rejected: {json}"
+        );
+
+        let context = Context::new_dbus(LE, 0);
+        let encoded = to_bytes(context, &unchecked).expect("unchecked D-Bus value serializes");
+        assert!(
+            encoded.deserialize::<PreflightCheck>().is_err(),
+            "invalid D-Bus check must be rejected"
+        );
+    }
+}
+
 #[test]
 fn transaction_handle_has_dbus_shape_and_round_trips() {
     let handle = TransactionHandle {
@@ -49,98 +129,117 @@ fn transaction_handle_has_dbus_shape_and_round_trips() {
 #[test]
 fn every_domain_check_has_a_redacted_wire_projection() {
     let cases = [
-        (
-            CheckResult::Pass,
-            PreflightCheck {
-                state: PreflightCheckState::Pass,
-                reason: None,
-            },
-        ),
+        (CheckResult::Pass, PreflightCheckState::Pass, None),
         (
             CheckResult::Fail {
                 reason: SafeReason::MoveCloser,
             },
-            PreflightCheck {
-                state: PreflightCheckState::Fail,
-                reason: Some(SafeReason::MoveCloser),
-            },
+            PreflightCheckState::Fail,
+            Some(SafeReason::MoveCloser),
         ),
         (
             CheckResult::Unavailable,
-            PreflightCheck {
-                state: PreflightCheckState::Unavailable,
-                reason: None,
-            },
+            PreflightCheckState::Unavailable,
+            None,
         ),
         (
             CheckResult::NotConfigured,
-            PreflightCheck {
-                state: PreflightCheckState::NotConfigured,
-                reason: None,
-            },
+            PreflightCheckState::NotConfigured,
+            None,
         ),
         (
             CheckResult::NotRequired,
-            PreflightCheck {
-                state: PreflightCheckState::NotRequired,
-                reason: None,
-            },
+            PreflightCheckState::NotRequired,
+            None,
         ),
     ];
 
-    for (domain, expected) in cases {
+    for (domain, expected_state, expected_reason) in cases {
         let wire = PreflightCheck::from(domain);
-        assert_eq!(wire, expected);
+        assert_wire_check(&wire, expected_state, expected_reason);
+        assert_dbus_round_trip(&wire);
+    }
+
+    for reason in [
+        SafeReason::NoFaceDetected,
+        SafeReason::MultipleFacesDetected,
+        SafeReason::MoveCloser,
+        SafeReason::MoveBack,
+        SafeReason::ImproveLighting,
+        SafeReason::HoldStill,
+        SafeReason::IrCameraUnavailable,
+        SafeReason::LivenessCheckFailed,
+        SafeReason::RecognitionObservationUnavailable,
+    ] {
+        let wire = PreflightCheck::from(CheckResult::Fail { reason });
+        assert_wire_check(&wire, PreflightCheckState::Fail, Some(reason));
         assert_dbus_round_trip(&wire);
     }
 }
 
 #[test]
 fn reports_convert_every_named_check_without_mutating_safe_results() {
-    let ready = ready_domain_report();
-    let ready_wire = PreflightReport::from(&ready);
+    let report = report_with_distinguishable_checks();
+    let wire = PreflightReport::from(&report);
 
-    assert_eq!(ready_wire.rgb_camera.state, PreflightCheckState::Pass);
-    assert_eq!(ready_wire.ir_camera.state, PreflightCheckState::NotRequired);
-    assert_eq!(ready_wire.overall, PreflightOutcome::Ready);
-    assert_dbus_round_trip(&ready_wire);
-
-    let mut failed = ready_domain_report();
-    failed.exactly_one_face = CheckResult::Fail {
-        reason: SafeReason::MultipleFacesDetected,
-    };
-    failed.framing = CheckResult::Fail {
-        reason: SafeReason::MoveBack,
-    };
-    failed.passive_liveness = CheckResult::Fail {
-        reason: SafeReason::LivenessCheckFailed,
-    };
-    failed.overall = PreflightOutcome::NotReady;
-    let failed_wire = PreflightReport::from(&failed);
-
-    assert_eq!(
-        failed_wire.exactly_one_face,
-        PreflightCheck {
-            state: PreflightCheckState::Fail,
-            reason: Some(SafeReason::MultipleFacesDetected),
-        }
+    assert_wire_check(
+        &wire.rgb_camera,
+        PreflightCheckState::Fail,
+        Some(SafeReason::NoFaceDetected),
     );
-    assert_eq!(
-        failed_wire.framing,
-        PreflightCheck {
-            state: PreflightCheckState::Fail,
-            reason: Some(SafeReason::MoveBack),
-        }
+    assert_wire_check(
+        &wire.ir_camera,
+        PreflightCheckState::Fail,
+        Some(SafeReason::MultipleFacesDetected),
     );
-    assert_eq!(
-        failed_wire.passive_liveness,
-        PreflightCheck {
-            state: PreflightCheckState::Fail,
-            reason: Some(SafeReason::LivenessCheckFailed),
-        }
+    assert_wire_check(
+        &wire.model_pack,
+        PreflightCheckState::Fail,
+        Some(SafeReason::MoveCloser),
     );
-    assert_eq!(failed_wire.overall, PreflightOutcome::NotReady);
-    assert_dbus_round_trip(&failed_wire);
+    assert_wire_check(
+        &wire.detector,
+        PreflightCheckState::Fail,
+        Some(SafeReason::MoveBack),
+    );
+    assert_wire_check(
+        &wire.exactly_one_face,
+        PreflightCheckState::Fail,
+        Some(SafeReason::ImproveLighting),
+    );
+    assert_wire_check(
+        &wire.framing,
+        PreflightCheckState::Fail,
+        Some(SafeReason::HoldStill),
+    );
+    assert_wire_check(
+        &wire.lighting,
+        PreflightCheckState::Fail,
+        Some(SafeReason::IrCameraUnavailable),
+    );
+    assert_wire_check(
+        &wire.sharpness,
+        PreflightCheckState::Fail,
+        Some(SafeReason::LivenessCheckFailed),
+    );
+    assert_wire_check(&wire.face_size, PreflightCheckState::Pass, None);
+    assert_wire_check(
+        &wire.passive_liveness,
+        PreflightCheckState::Unavailable,
+        None,
+    );
+    assert_wire_check(
+        &wire.recognition_pipeline,
+        PreflightCheckState::NotConfigured,
+        None,
+    );
+    assert_wire_check(
+        &wire.challenge_tracking,
+        PreflightCheckState::NotRequired,
+        None,
+    );
+    assert_eq!(wire.overall, PreflightOutcome::NotReady);
+    assert_dbus_round_trip(&wire);
 }
 
 #[test]

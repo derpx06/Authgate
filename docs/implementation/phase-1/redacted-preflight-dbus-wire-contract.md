@@ -17,6 +17,11 @@ outcome without changing the existing domain/JSON report. `TransactionHandle`
 now has the tested D-Bus structure shape `(sut)`: identifier, owner UID, and
 monotonic expiry. The identifier is not a bearer credential.
 
+The wire check validates its own state/reason relationship during both JSON and
+D-Bus deserialization: `fail` requires a safe reason, and every other state
+rejects one. Its fields are private; consumers inspect a validated check through
+read-only accessors.
+
 ## Interfaces and persistent data
 
 The projection lives in `authgate_protocol::dbus` as `PreflightCheckState`,
@@ -25,8 +30,9 @@ mixed-shape domain `CheckResult`, which is retained unchanged for the existing
 Serde schema.
 
 This adds no D-Bus proxy member, daemon interface method, signal, policy grant,
-service metadata, protocol-version change, or persistent data. The installed
-system-bus surface remains only `GetProtocolVersion` and `GetStatus`.
+service metadata, protocol-version change, or persistent data. The Authgate
+application interface remains only `GetProtocolVersion` and `GetStatus`; its
+existing standard D-Bus peer and introspection members are unchanged.
 
 ## Security and recovery behavior
 
@@ -34,6 +40,10 @@ The wire projection contains only closed states, safe corrective reasons, the
 existing terminal outcome, and a non-secret transaction identifier/ownership
 context. It contains no camera frames or paths, landmarks, tensors, scores,
 thresholds, embeddings, templates, plaintext data, or keys.
+
+Malformed state/reason combinations are rejected rather than becoming a
+client-visible diagnostic oracle. The report conversion tests use distinct
+values for all twelve named fields, so field swaps cannot silently pass.
 
 Future result observation, cancellation, completion, or enrollment paths must
 still resolve and exactly match the caller bound in the transaction registry.
@@ -46,11 +56,16 @@ fallback and recovery behavior are unchanged.
 - Result: RED before implementation; exited 101 because the projection types
   and `TransactionHandle` D-Bus `Type` implementation did not exist.
 - Command: `cargo fmt --all && cargo test -p authgate-protocol task13_tests`
-- Result: passed; 4 focused serialization/redaction tests passed, 0 failed.
+- Result: passed; 5 focused serialization/redaction and invariant tests passed,
+  0 failed.
+- Command: `cargo test -p authgate-protocol task13_tests::invalid_state_reason_pairs_are_rejected_from_json_and_dbus -- --exact`
+- Result: RED during review follow-up; failed because a malformed `pass` check
+  with a safe reason was accepted. After validated deserialization was added,
+  the same regression test passed for JSON and D-Bus input.
 - Command: `cargo fmt --all --check`
 - Result: passed with no formatting differences.
 - Command: `cargo test -p authgate-protocol -p authgate-camera -p authgate-vision -p authgate-vault -p authgate-test-support -p authgated -p authgate-helper -p authgatectl -p pam-authgate`
-- Result: passed; 94 unit tests passed, 0 failed, and 2 documented live-host
+- Result: passed; 95 unit tests passed, 0 failed, and 2 documented live-host
   tests were explicitly ignored by the default run; all doc tests passed.
 - Command: `cargo check -p authgate`
 - Result: passed; the GTK application completed the dev-profile check.

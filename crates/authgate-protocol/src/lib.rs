@@ -44,35 +44,66 @@ pub mod dbus {
 
     /// Redacted D-Bus-safe value for one hardware-preflight check.
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+    #[serde(try_from = "PreflightCheckParts")]
     pub struct PreflightCheck {
-        pub state: PreflightCheckState,
-        pub reason: Option<SafeReason>,
+        state: PreflightCheckState,
+        reason: Option<SafeReason>,
+    }
+
+    #[derive(Deserialize)]
+    struct PreflightCheckParts {
+        state: PreflightCheckState,
+        reason: Option<SafeReason>,
+    }
+
+    impl PreflightCheck {
+        fn new(
+            state: PreflightCheckState,
+            reason: Option<SafeReason>,
+        ) -> Result<Self, &'static str> {
+            match (state, reason) {
+                (PreflightCheckState::Fail, Some(reason)) => Ok(Self {
+                    state,
+                    reason: Some(reason),
+                }),
+                (PreflightCheckState::Fail, None) => {
+                    Err("a failed preflight check requires a safe reason")
+                }
+                (_, Some(_)) => Err("only a failed preflight check may contain a safe reason"),
+                (state, None) => Ok(Self {
+                    state,
+                    reason: None,
+                }),
+            }
+        }
+
+        pub fn state(&self) -> PreflightCheckState {
+            self.state
+        }
+
+        pub fn reason(&self) -> Option<SafeReason> {
+            self.reason
+        }
+    }
+
+    impl TryFrom<PreflightCheckParts> for PreflightCheck {
+        type Error = &'static str;
+
+        fn try_from(parts: PreflightCheckParts) -> Result<Self, Self::Error> {
+            Self::new(parts.state, parts.reason)
+        }
     }
 
     impl From<CheckResult> for PreflightCheck {
         fn from(check: CheckResult) -> Self {
             match check {
-                CheckResult::Pass => Self {
-                    state: PreflightCheckState::Pass,
-                    reason: None,
-                },
-                CheckResult::Fail { reason } => Self {
-                    state: PreflightCheckState::Fail,
-                    reason: Some(reason),
-                },
-                CheckResult::Unavailable => Self {
-                    state: PreflightCheckState::Unavailable,
-                    reason: None,
-                },
-                CheckResult::NotConfigured => Self {
-                    state: PreflightCheckState::NotConfigured,
-                    reason: None,
-                },
-                CheckResult::NotRequired => Self {
-                    state: PreflightCheckState::NotRequired,
-                    reason: None,
-                },
+                CheckResult::Pass => Self::new(PreflightCheckState::Pass, None),
+                CheckResult::Fail { reason } => Self::new(PreflightCheckState::Fail, Some(reason)),
+                CheckResult::Unavailable => Self::new(PreflightCheckState::Unavailable, None),
+                CheckResult::NotConfigured => Self::new(PreflightCheckState::NotConfigured, None),
+                CheckResult::NotRequired => Self::new(PreflightCheckState::NotRequired, None),
             }
+            .expect("domain preflight checks always map to valid D-Bus checks")
         }
     }
 
