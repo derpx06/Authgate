@@ -78,10 +78,10 @@ impl BoundHardwarePreflight {
     /// wins over a just-computed report and fails closed to the redacted
     /// canceled outcome.
     pub(crate) fn finish(mut self, report: HardwarePreflightReport) -> HardwarePreflightReport {
-        let completed = self.registry.complete_preflight_owned(
+        let completed = self.registry.complete_preflight_owned_with_now(
             &self.handle.id,
             &self.owner,
-            self.clock.now_monotonic_ms(),
+            || self.clock.now_monotonic_ms(),
             &report,
         );
         self.finished = true;
@@ -97,7 +97,9 @@ impl Drop for BoundHardwarePreflight {
     fn drop(&mut self) {
         if !self.finished {
             self.registry
-                .cancel_owned(&self.handle.id, &self.owner, self.clock.now_monotonic_ms());
+                .cancel_owned_with_now(&self.handle.id, &self.owner, || {
+                    self.clock.now_monotonic_ms()
+                });
         }
     }
 }
@@ -117,11 +119,11 @@ pub(crate) fn begin_hardware_preflight(
         .filter(|timeout| *timeout != 0)
         .ok_or(BeginHardwarePreflightError::InvalidDeadline)?;
     let registered = registry
-        .register(
+        .register_with_now(
             &owner,
             request.target_uid,
             TransactionKind::HardwarePreflight,
-            clock.now_monotonic_ms(),
+            || clock.now_monotonic_ms(),
             timeout_ms,
         )
         .map_err(|error| match error {
@@ -131,14 +133,16 @@ pub(crate) fn begin_hardware_preflight(
         owner_uid: owner.uid,
         timeout_ms: coordinator_timeout_ms,
     };
-    let transaction =
-        match coordinator.start_with_cancellation(request, registered.cancellation.clone()) {
-            Ok(transaction) => transaction,
-            Err(_) => {
-                registry.cancel_owned(&registered.handle.id, &owner, clock.now_monotonic_ms());
-                return Err(BeginHardwarePreflightError::Busy);
-            }
-        };
+    let transaction = match coordinator
+        .start_with_cancellation(request, registered.cancellation.clone())
+    {
+        Ok(transaction) => transaction,
+        Err(_) => {
+            registry
+                .cancel_owned_with_now(&registered.handle.id, &owner, || clock.now_monotonic_ms());
+            return Err(BeginHardwarePreflightError::Busy);
+        }
+    };
 
     Ok(BoundHardwarePreflight {
         handle: registered.handle,

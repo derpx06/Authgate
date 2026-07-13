@@ -107,13 +107,30 @@ impl TransactionRegistry {
         now_monotonic_ms: u64,
         timeout_ms: u64,
     ) -> Result<RegisteredTransaction, RegistrationError> {
+        self.register_with_now(owner, target_uid, kind, || now_monotonic_ms, timeout_ms)
+    }
+
+    /// Registers while sampling trusted time under the registry state lock.
+    ///
+    /// The closure is deliberately evaluated after the lock is acquired so a
+    /// preempted caller cannot use a stale pre-lock timestamp to shift the
+    /// transaction deadline.
+    pub(crate) fn register_with_now(
+        &self,
+        owner: &AuthorizedCaller,
+        target_uid: u32,
+        kind: TransactionKind,
+        now: impl FnOnce() -> u64,
+        timeout_ms: u64,
+    ) -> Result<RegisteredTransaction, RegistrationError> {
         if timeout_ms == 0 {
             return Err(RegistrationError::InvalidDeadline);
         }
+        let mut state = self.lock_state();
+        let now_monotonic_ms = now();
         let expires_monotonic_ms = now_monotonic_ms
             .checked_add(timeout_ms)
             .ok_or(RegistrationError::InvalidDeadline)?;
-        let mut state = self.lock_state();
         let id = self.next_handle_id(&state);
         let handle = TransactionHandle {
             id: id.clone(),
@@ -166,7 +183,16 @@ impl TransactionRegistry {
         caller: &AuthorizedCaller,
         now_monotonic_ms: u64,
     ) -> bool {
-        self.remove_owned(transaction_id, caller, now_monotonic_ms, true)
+        self.cancel_owned_with_now(transaction_id, caller, || now_monotonic_ms)
+    }
+
+    pub(crate) fn cancel_owned_with_now(
+        &self,
+        transaction_id: &str,
+        caller: &AuthorizedCaller,
+        now: impl FnOnce() -> u64,
+    ) -> bool {
+        self.remove_owned_with_now(transaction_id, caller, now, true)
     }
 
     pub fn finish_owned(
@@ -185,6 +211,7 @@ impl TransactionRegistry {
     /// non-preflight transaction has already won. The active entry and the
     /// terminal mailbox live behind one lock so a ready result cannot be
     /// published after a lifecycle cancellation removes its transaction.
+    #[allow(dead_code)] // Direct-time seam retained for registry-level tests.
     pub(crate) fn complete_preflight_owned(
         &self,
         transaction_id: &str,
@@ -192,8 +219,20 @@ impl TransactionRegistry {
         now_monotonic_ms: u64,
         report: &HardwarePreflightReport,
     ) -> bool {
+        self.complete_preflight_owned_with_now(transaction_id, caller, || now_monotonic_ms, report)
+    }
+
+    /// Atomically completes while sampling trusted time under the same lock.
+    pub(crate) fn complete_preflight_owned_with_now(
+        &self,
+        transaction_id: &str,
+        caller: &AuthorizedCaller,
+        now: impl FnOnce() -> u64,
+        report: &HardwarePreflightReport,
+    ) -> bool {
         let wire_report = PreflightReport::from(report);
         let mut state = self.lock_state();
+        let now_monotonic_ms = now();
         Self::remove_if_expired(&mut state, transaction_id, now_monotonic_ms);
 
         let can_complete = state.entries.get(transaction_id).is_some_and(|entry| {
@@ -231,7 +270,18 @@ impl TransactionRegistry {
         caller: &AuthorizedCaller,
         now_monotonic_ms: u64,
     ) -> Option<PreflightReport> {
+        self.take_preflight_report_owned_with_now(transaction_id, caller, || now_monotonic_ms)
+    }
+
+    /// Consumes a report while sampling trusted time under the same lock.
+    pub(crate) fn take_preflight_report_owned_with_now(
+        &self,
+        transaction_id: &str,
+        caller: &AuthorizedCaller,
+        now: impl FnOnce() -> u64,
+    ) -> Option<PreflightReport> {
         let mut state = self.lock_state();
+        let now_monotonic_ms = now();
         Self::remove_if_expired(&mut state, transaction_id, now_monotonic_ms);
 
         let belongs_to_caller =
@@ -279,7 +329,18 @@ impl TransactionRegistry {
         now_monotonic_ms: u64,
         cancel: bool,
     ) -> bool {
+        self.remove_owned_with_now(transaction_id, caller, || now_monotonic_ms, cancel)
+    }
+
+    fn remove_owned_with_now(
+        &self,
+        transaction_id: &str,
+        caller: &AuthorizedCaller,
+        now: impl FnOnce() -> u64,
+        cancel: bool,
+    ) -> bool {
         let mut state = self.lock_state();
+        let now_monotonic_ms = now();
         Self::remove_if_expired(&mut state, transaction_id, now_monotonic_ms);
         let belongs_to_caller = state
             .entries

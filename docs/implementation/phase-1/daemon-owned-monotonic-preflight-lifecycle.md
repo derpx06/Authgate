@@ -7,10 +7,11 @@ Plan: Phase 1 daemon verification transaction kernel; Secure daemon foundation M
 ## Delivered behavior
 
 `authgated` now owns a process-lifetime monotonic clock for its in-process
-hardware-preflight lifecycle. Registration samples the clock inside the daemon;
-completion, abandonment, and internal redacted-result take sample the same
-clock again. A caller can supply only the requested timeout budget, never a
-start, finish, or current timestamp.
+hardware-preflight lifecycle. Registration, completion, abandonment, and
+internal redacted-result take sample that clock under the registry state lock.
+This prevents a caller or scheduler preemption from carrying a pre-deadline
+timestamp into a post-deadline state transition. A caller can supply only the
+requested timeout budget, never a start, finish, or current timestamp.
 
 The daemon also has a crate-internal, re-authorized one-shot result accessor.
 It first applies the existing local, active-seat self-service policy to the
@@ -48,7 +49,7 @@ PAM, or create a recovery operation. No PAM service is enabled or modified.
 - Result: RED before implementation; exited 1 because the monotonic-clock
   module did not exist.
 - Command: `cargo test -p authgated task16_tests`
-- Result: passed; 4 trusted-time, deadline, one-shot, expiry, and ownership
+- Result: passed; 5 trusted-time, deadline-boundary, one-shot, expiry, and ownership
   tests passed, 0 failed.
 - Command: `cargo test -p authgated`
 - Result: passed; 76 unit tests passed, 0 failed, and 2 documented live-host
@@ -57,6 +58,16 @@ PAM, or create a recovery operation. No PAM service is enabled or modified.
 - Result: passed with no formatting differences.
 - Command: `git diff --check`
 - Result: passed with no whitespace errors.
+- Command: `cargo test -p authgate-protocol -p authgate-camera -p authgate-vision -p authgate-vault -p authgate-test-support -p authgated -p authgate-helper -p authgatectl -p pam-authgate`
+- Result: passed; 112 unit tests passed, 0 failed, and 2 documented live-host
+  tests were explicitly ignored by the default run; all selected doc tests
+  passed.
+- Command: `cargo check -p authgate`
+- Result: passed; the GTK application completed the dev-profile check.
+- Command: `sh Authgate/tests/validate-install-metadata.sh`
+- Result: passed; application install metadata is internally consistent.
+- Command: `sh packaging/tests/validate-core-service.sh`
+- Result: passed; core service metadata is valid and PAM-inert.
 
 ## Documentation updates made
 

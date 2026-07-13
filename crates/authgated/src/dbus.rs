@@ -118,11 +118,10 @@ impl AuthgateDaemon {
         transaction_id: &str,
     ) -> Option<PreflightReport> {
         let owner = authorize_self_service(caller, caller.bus_uid).ok()?;
-        self.transaction_registry.take_preflight_report_owned(
-            transaction_id,
-            &owner,
-            self.clock.now_monotonic_ms(),
-        )
+        self.transaction_registry
+            .take_preflight_report_owned_with_now(transaction_id, &owner, || {
+                self.clock.now_monotonic_ms()
+            })
     }
 
     pub fn cancel(&self, _transaction_id: u64) -> bool {

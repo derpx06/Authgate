@@ -68,8 +68,9 @@ caller disconnect, session loss, or seat loss removes matching active
 registrations and purges matching undelivered terminal preflight reports;
 active removal trips the same cancellation flag read by the preflight and
 verification state machines. The daemon samples a process-lifetime monotonic
-clock at registration, completion, abandonment, and internal result take;
-untrusted callers cannot supply lifecycle time. Generic completed transactions are removed
+clock under the registry state lock at registration, completion, abandonment,
+and internal result take; untrusted callers cannot supply lifecycle time or
+preempt between a timestamp sample and an expiry decision. Generic completed transactions are removed
 without being retroactively marked canceled. A completed hardware preflight
 instead moves under the same registry lock from its active entry to a volatile
 terminal mailbox carrying the complete binding and only the redacted
@@ -97,9 +98,10 @@ slot. Invalid deadlines, authorization refusal, and a busy slot leave no new
 registration or lease behind. This is not yet a public D-Bus method and does
 not choose a production timeout. The mailbox is crate-internal: no client can
 query it or receive a completion signal. `BoundHardwarePreflight::finish`
-samples the daemon-owned process-lifetime monotonic clock, as do start,
-abandonment, and internal owner take; no caller supplies a lifecycle
-timestamp. There is no periodic expiry driver yet. Consequently, an untaken
+samples the daemon-owned process-lifetime monotonic clock under the registry
+state lock, as do start, abandonment, and internal owner take; no caller
+supplies a lifecycle timestamp or can create a stale pre-lock expiry decision.
+There is no periodic expiry driver yet. Consequently, an untaken
 mailbox is purged by an explicit expiry check, lifecycle loss, or a later owner
 operation that checks its expiry, not by a delivered background timer. The future
 `BeginHardwarePreflight(target_uid)` operation must resolve the real message

@@ -11,7 +11,7 @@ use crate::monotonic_clock::MonotonicClock;
 use crate::preflight::{HardwarePreflightAdapters, HardwarePreflightRequest};
 use crate::preflight_session::PreflightStartRequest;
 use crate::transaction::{Authorization, CameraStep};
-use crate::transaction_registry::TransactionRegistry;
+use crate::transaction_registry::{TransactionKind, TransactionRegistry};
 use crate::FakeHealthProvider;
 
 const START_MS: u64 = 100;
@@ -159,6 +159,49 @@ fn completion_after_the_daemon_clock_deadline_fails_closed_without_a_result() {
     );
     assert!(daemon
         .take_hardware_preflight_report(&caller, &id)
+        .is_none());
+}
+
+#[test]
+fn registry_transition_time_at_the_deadline_rejects_completion_and_purges_a_report() {
+    let registry = TransactionRegistry::default();
+    let owner = exact_owner();
+    let first = registry
+        .register_with_now(
+            &owner,
+            owner.uid,
+            TransactionKind::HardwarePreflight,
+            || START_MS,
+            TIMEOUT_MS,
+        )
+        .expect("a valid daemon-owned start time registers the preflight");
+
+    assert!(!registry.complete_preflight_owned_with_now(
+        &first.handle.id,
+        &owner,
+        || START_MS + TIMEOUT_MS,
+        &ready_report(),
+    ));
+
+    let second = registry
+        .register_with_now(
+            &owner,
+            owner.uid,
+            TransactionKind::HardwarePreflight,
+            || START_MS,
+            TIMEOUT_MS,
+        )
+        .expect("the expired entry no longer reserves the registry");
+    assert!(registry.complete_preflight_owned_with_now(
+        &second.handle.id,
+        &owner,
+        || START_MS,
+        &ready_report(),
+    ));
+    assert!(registry
+        .take_preflight_report_owned_with_now(&second.handle.id, &owner, || {
+            START_MS + TIMEOUT_MS
+        })
         .is_none());
 }
 
