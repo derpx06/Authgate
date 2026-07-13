@@ -26,4 +26,4 @@ Task 10: complete (`d95192a`; fail-stop D-Bus caller and logind session/seat lif
 
 Task 11: complete (`ec1940e`; hardened systemd/D-Bus daemon package inputs, member-scoped read-only policy, and PAM-inert manifest; full verification passed)
 
-Task 12: complete (`08ebf90`; caller-bound hardware-preflight lifecycle with fail-closed start cleanup, cancellation propagation, canonical docs, and full verification; task review pending)
+Task 12: complete (`08ebf90`; caller-bound hardware-preflight lifecycle with fail-closed start cleanup, cancellation propagation, canonical docs, full verification, and a review-fixed completion race)

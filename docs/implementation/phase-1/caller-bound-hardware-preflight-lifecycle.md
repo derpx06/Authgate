@@ -16,7 +16,10 @@ reserves the shared operation slot.
 
 The returned `BoundHardwarePreflight` owns both lifecycles. Running it to a
 terminal report finishes the registry entry without marking successful work as
-canceled. Dropping it cancels the registry entry and shared cancellation flag
+canceled only when it still owns the entry. If cancellation, expiry, caller
+loss, session loss, or seat loss removes the entry first, that removal wins and
+the just-computed report is replaced with the redacted `Canceled` result.
+Dropping the object cancels the registry entry and shared cancellation flag
 before its coordinator transaction releases the operation slot. A rejected
 caller, invalid/overflowing deadline, or busy coordinator leaves no new entry
 or lease behind.
@@ -54,11 +57,11 @@ configuration are unchanged.
 - Command: `cargo test -p authgated task12_tests`
 - Result: passed; 7 focused tests passed, 0 failed, with pristine output.
 - Command: `cargo test -p authgated`
-- Result: passed; 59 tests passed, 0 failed, and 2 live-host tests remained explicitly ignored by default.
+- Result: passed; 60 tests passed, 0 failed, and 2 live-host tests remained explicitly ignored by default.
 - Command: `cargo fmt --all --check`
 - Result: passed with no formatting differences.
 - Command: `cargo test -p authgate-protocol -p authgate-camera -p authgate-vision -p authgate-vault -p authgate-test-support -p authgated -p authgate-helper -p authgatectl -p pam-authgate`
-- Result: passed; 89 unit tests passed, 0 failed, and 2 live-host tests were explicitly ignored by the default run; all doc tests passed.
+- Result: passed; 90 unit tests passed, 0 failed, and 2 live-host tests were explicitly ignored by the default run; all doc tests passed.
 - Command: `cargo check -p authgate`
 - Result: passed; the GTK application completed the dev-profile check.
 - Command: `sh Authgate/tests/validate-install-metadata.sh`

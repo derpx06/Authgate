@@ -63,7 +63,7 @@ Command:
 cargo test -p authgated
 ```
 
-Result: exit 0; 59 passed, 0 failed, 2 explicitly ignored host-only tests.
+Result: exit 0; 60 passed, 0 failed, 2 explicitly ignored host-only tests.
 
 ## Full verification
 
@@ -78,7 +78,7 @@ sh packaging/tests/validate-core-service.sh
 git diff --check
 ```
 
-Result: exit 0. The selected workspace suite passed 89 unit tests with 0
+Result: exit 0. The selected workspace suite passed 90 unit tests with 0
 failures and 2 host-only ignores; all doc tests passed. GTK check, application
 metadata validation, core service/PAM-inert validation, formatting, and
 whitespace validation passed.
@@ -126,3 +126,22 @@ leader. No code change was made for this environment-only setup error.
 - Synchronous fake adapters cannot preempt blocking hardware I/O. Production
   camera/model adapters must be independently bounded and must revalidate the
   active session immediately before opening the selected camera.
+
+## Review follow-up
+
+The independent spec review returned `APPROVED`. The standards review found an
+important completion race: `BoundHardwarePreflight::run` ignored a failed
+`finish_owned` result, so lifecycle cancellation that removed the entry after
+the coordinator's final check could have returned `Ready`.
+
+The follow-up adds `BoundHardwarePreflight::finish`. Registry finalization is
+now the completion linearization point: if the bound caller no longer owns the
+entry, it returns the redacted `Canceled` report rather than a just-computed
+ready report. The regression test first failed because `finish` did not exist,
+then passed under:
+
+```text
+cargo test -p authgated task12_tests::cancellation_that_wins_finalization_overrides_a_ready_report -- --exact
+```
+
+The follow-up full daemon run passed: 60 passed, 0 failed, 2 host-only ignores.

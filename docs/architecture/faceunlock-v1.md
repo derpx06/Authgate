@@ -68,9 +68,12 @@ one lifecycle: it authorizes a resolved self-service caller, registers the
 complete caller/seat binding with a daemon-supplied monotonic budget, and only
 then reserves the shared camera-operation slot. The returned bound object owns
 both the coordinator transaction and its registry entry. Normal completion
-removes the entry without cancellation; abandonment cancels the shared token
-before releasing the slot. Invalid deadlines, authorization refusal, and a
-busy slot leave no new registration or lease behind. This is not yet a public
+removes the entry without cancellation only if it still owns that entry; if
+cancellation, expiry, caller loss, session loss, or seat loss removes the
+entry first, that loss wins and the operation returns the redacted canceled
+outcome. Abandonment cancels the shared token before releasing the slot.
+Invalid deadlines, authorization refusal, and a busy slot leave no new
+registration or lease behind. This is not yet a public
 D-Bus method and does not choose a production timeout. The future
 `BeginHardwarePreflight(target_uid)` operation must resolve the real message
 sender and authorize the requested UID as exact self-service before calling

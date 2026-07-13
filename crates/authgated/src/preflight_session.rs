@@ -57,10 +57,25 @@ impl BoundHardwarePreflight {
             .take()
             .expect("a bound preflight can only be run once");
         let report = transaction.run(adapters);
-        self.registry
-            .finish_owned(&self.handle.id, &self.owner, self.started_monotonic_ms);
+        self.finish(report)
+    }
+
+    /// Commits a terminal preflight report only while this caller still owns
+    /// the registered transaction.
+    ///
+    /// Registry removal by cancellation, expiry, session loss, or caller loss
+    /// wins over a just-computed report and fails closed to the redacted
+    /// canceled outcome.
+    pub(crate) fn finish(mut self, report: HardwarePreflightReport) -> HardwarePreflightReport {
+        let completed =
+            self.registry
+                .finish_owned(&self.handle.id, &self.owner, self.started_monotonic_ms);
         self.finished = true;
-        report
+        if completed {
+            report
+        } else {
+            crate::preflight::terminal_report(authgate_protocol::PreflightOutcome::Canceled)
+        }
     }
 }
 

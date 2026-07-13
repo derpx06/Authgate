@@ -277,3 +277,20 @@ fn exact_owner_cancellation_reaches_preflight_before_any_adapter_call() {
     assert_eq!(adapters.inspection_attempts, 0);
     assert_eq!(registry.active_count(), 0);
 }
+
+#[test]
+fn cancellation_that_wins_finalization_overrides_a_ready_report() {
+    let (daemon, registry) = daemon_with_registry();
+    let resolved = local_caller();
+    let owner = authorize_self_service(&resolved, resolved.bus_uid).unwrap();
+    let session = daemon
+        .begin_hardware_preflight(&resolved, START_MS, TIMEOUT_MS)
+        .unwrap();
+    let id = session.handle().id.clone();
+
+    assert!(registry.cancel_owned(&id, &owner, START_MS + 1));
+    let report = session.finish(ready_report());
+
+    assert_canceled_report_is_redacted(&report);
+    assert_eq!(registry.active_count(), 0);
+}
