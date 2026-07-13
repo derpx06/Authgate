@@ -11,6 +11,7 @@ use crate::preflight::{
 };
 use crate::preflight_session::{
     begin_hardware_preflight, BeginHardwarePreflightError, BoundHardwarePreflight,
+    PreflightStartRequest,
 };
 use crate::transaction::{VerificationAdapters, VerifyCoordinator};
 use crate::transaction_registry::TransactionRegistry;
@@ -79,6 +80,7 @@ impl AuthgateDaemon {
     pub fn begin_hardware_preflight(
         &self,
         caller: &ResolvedCaller,
+        request: PreflightStartRequest,
         started_monotonic_ms: u64,
         timeout_ms: u64,
     ) -> Result<BoundHardwarePreflight, BeginHardwarePreflightError> {
@@ -86,6 +88,7 @@ impl AuthgateDaemon {
             &self.preflight_coordinator,
             Arc::clone(&self.transaction_registry),
             caller,
+            request,
             started_monotonic_ms,
             timeout_ms,
         )

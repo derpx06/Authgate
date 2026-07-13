@@ -74,8 +74,9 @@ still require revalidation at the future camera-operation boundary; no
 camera-owning method is exported yet.
 
 The current in-process hardware-preflight start seam composes those checks in
-one lifecycle: it authorizes a resolved self-service caller, registers the
-complete caller/seat binding with a daemon-supplied monotonic budget, and only
+one lifecycle: it receives an explicit requested target UID, authorizes that
+target against a resolved self-service caller, registers the complete
+caller/seat/target binding with a daemon-supplied monotonic budget, and only
 then reserves the shared camera-operation slot. The returned bound object owns
 both the coordinator transaction and its registry entry. Normal completion
 removes the entry without cancellation only if it still owns that entry; if
@@ -83,11 +84,11 @@ cancellation, expiry, caller loss, session loss, or seat loss removes the
 entry first, that loss wins and the operation returns the redacted canceled
 outcome. Abandonment cancels the shared token before releasing the slot.
 Invalid deadlines, authorization refusal, and a busy slot leave no new
-registration or lease behind. This is not yet a public
-D-Bus method and does not choose a production timeout. The future
+registration or lease behind. This is not yet a public D-Bus method and does
+not choose a production timeout. The future
 `BeginHardwarePreflight(target_uid)` operation must resolve the real message
-sender and authorize the requested UID as exact self-service before calling
-this seam.
+sender and pass its requested target to this seam; the seam performs the exact
+self-service target check before any registry or camera-gate work.
 
 ### Camera manager
 

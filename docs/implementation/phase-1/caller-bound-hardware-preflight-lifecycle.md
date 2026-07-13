@@ -10,9 +10,10 @@ Plan: Phase 1 daemon verification transaction kernel; `.superpowers/sdd/task-12-
 self-service caller policy, transaction registry, cancellation token, shared
 camera-operation gate, and fake-backed preflight coordinator. The in-process
 start operation receives trusted resolved-caller facts plus a daemon-supplied
-monotonic start and budget. It derives the self-service target UID, authorizes
-the caller, registers the complete caller/session/seat binding, and only then
-reserves the shared operation slot.
+monotonic start and budget. A later target-binding slice changes this seam to
+receive an explicit target UID, authorize it against the caller, register the
+complete caller/session/seat/target binding, and only then reserve the shared
+operation slot.
 
 The returned `BoundHardwarePreflight` owns both lifecycles. Running it to a
 terminal report finishes the registry entry without marking successful work as
@@ -41,9 +42,9 @@ configuration.
 
 All self-service refusal variants collapse to `Refused` at the begin seam and
 occur before registry or camera-slot ownership. The future public method must
-still resolve the real D-Bus message sender and validate its requested
-`target_uid`; callers cannot supply trusted `ResolvedCaller` facts or a timeout
-over the current wire.
+still resolve the real D-Bus message sender and pass its requested `target_uid`
+to the begin seam, which validates it; callers cannot supply trusted
+`ResolvedCaller` facts or a timeout over the current wire.
 
 Registry disconnect, session, seat, explicit-owner, and expiry cancellation
 uses the same token inspected by the coordinator before adapter authorization

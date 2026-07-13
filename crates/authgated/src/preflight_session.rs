@@ -21,6 +21,16 @@ pub enum BeginHardwarePreflightError {
     Busy,
 }
 
+/// Requested account for an in-process hardware-preflight start.
+///
+/// A future D-Bus member will populate this only after it resolves the actual
+/// message sender. This internal value deliberately carries no caller facts,
+/// timeout, camera identity, or biometric data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PreflightStartRequest {
+    pub target_uid: u32,
+}
+
 /// Owns one registered preflight and its process-local camera-operation lease.
 ///
 /// Dropping this object is an abandonment: the shared cancellation flag is set
@@ -92,10 +102,11 @@ pub(crate) fn begin_hardware_preflight(
     coordinator: &HardwarePreflightCoordinator,
     registry: Arc<TransactionRegistry>,
     caller: &ResolvedCaller,
+    request: PreflightStartRequest,
     started_monotonic_ms: u64,
     timeout_ms: u64,
 ) -> Result<BoundHardwarePreflight, BeginHardwarePreflightError> {
-    let owner = authorize_self_service(caller, caller.bus_uid)
+    let owner = authorize_self_service(caller, request.target_uid)
         .map_err(|_| BeginHardwarePreflightError::Refused)?;
     let coordinator_timeout_ms = u32::try_from(timeout_ms)
         .ok()
@@ -104,7 +115,7 @@ pub(crate) fn begin_hardware_preflight(
     let registered = registry
         .register(
             &owner,
-            owner.uid,
+            request.target_uid,
             TransactionKind::HardwarePreflight,
             started_monotonic_ms,
             timeout_ms,
